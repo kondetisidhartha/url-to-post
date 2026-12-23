@@ -18,10 +18,17 @@ ARTICLE = (
     "<html><head><title>Bees</title></head><body><nav>Menu</nav>"
     f"<article><h1>Bees</h1>{PARAGRAPHS}</article></body></html>"
 ).encode()
-GOOD = {
-    "key_points": ["Bees dance"],
-    "posts": ["Bees dance to give directions.", "Bees have maps."],
-}
+
+
+def draft(text, hive=0, quote=None):
+    """One post as the LLM returns it, quoting a real sentence unless told otherwise."""
+    default = f"Honey bees in hive {hive} tell each other where flowers are by dancing."
+    return {"source_quote": default if quote is None else quote, "text": text}
+
+
+FIRST = draft("Bees dance to give directions.", hive=0)
+SECOND = draft("A dance is a map, if you are a bee.", hive=1)
+GOOD = {"posts": [FIRST, SECOND]}
 
 
 @pytest.fixture
@@ -80,7 +87,8 @@ def test_returns_posts(call):
     response, prompts = call(GOOD)
     data = response.json()
     assert response.status_code == 200
-    assert [post["text"] for post in data["posts"]] == GOOD["posts"]
+    assert [post["text"] for post in data["posts"]] == [FIRST["text"], SECOND["text"]]
+    assert data["posts"][0]["source_quote"] == FIRST["source_quote"]
     assert data["source_title"] == "Bees"
     assert data["attempts"] == 1
     article_prompt = prompts[0]["messages"][1]["content"]
@@ -88,13 +96,45 @@ def test_returns_posts(call):
     assert "Menu" not in article_prompt
 
 
-def test_retries_when_post_is_too_long(call):
-    response, prompts = call({"key_points": [], "posts": ["x" * 300, "ok"]}, GOOD)
+def test_requires_the_exact_number_of_posts(call):
+    _, prompts = call({"posts": [FIRST]}, variants=1)
+    posts = prompts[0]["response_format"]["json_schema"]["schema"]["properties"]["posts"]
+    assert (posts["minItems"], posts["maxItems"]) == (1, 1)
+
+
+@pytest.mark.parametrize(
+    ("bad", "reason"),
+    [
+        (draft("x" * 300), "too long"),
+        (
+            draft("Bees can fly to the moon.", quote="Bees flew to the moon last year"),
+            "word for word",
+        ),
+        (draft("Bees visit 900 flowers."), "numbers"),
+        (draft("A second view of hive one.", hive=1), "same sentence"),
+        (draft("Tell each other where flowers are!"), "own words"),
+        (draft("My bees dance for me."), "not the author"),
+        (draft("  "), "empty"),
+    ],
+    ids=[
+        "too-long",
+        "invented-quote",
+        "invented-number",
+        "repeated-quote",
+        "copied",
+        "first-person",
+        "empty",
+    ],
+)
+def test_replaces_only_the_bad_post(call, bad, reason):
+    response, prompts = call({"posts": [SECOND, bad]}, {"posts": [FIRST]})
     data = response.json()
-    assert len(data["posts"]) == 2
+    assert [post["text"] for post in data["posts"]] == [SECOND["text"], FIRST["text"]]
     assert data["attempts"] == 2
     assert data["usage"] == {"input_tokens": 20, "output_tokens": 10}
-    assert "1 of 2" in prompts[1]["messages"][-1]["content"]
+    retry = prompts[1]["messages"][-1]["content"]
+    assert reason in retry
+    assert "exactly 1 post" in retry
 
 
 def test_retries_when_json_is_broken(call):
@@ -104,9 +144,9 @@ def test_retries_when_json_is_broken(call):
 
 
 def test_returns_what_is_usable_after_last_attempt(call):
-    partial = {"key_points": ["a"], "posts": ["ok", "x" * 300]}
-    response, _ = call(partial, partial, partial)
-    assert [post["text"] for post in response.json()["posts"]] == ["ok"]
+    too_long = {"posts": [draft("x" * 300)]}
+    response, _ = call({"posts": [FIRST, draft("x" * 300)]}, too_long, too_long)
+    assert [post["text"] for post in response.json()["posts"]] == [FIRST["text"]]
 
 
 def test_fails_clearly_when_nothing_is_usable(call):

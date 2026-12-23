@@ -52,5 +52,10 @@ async def create_posts(
     # Parsing is CPU work, so run it in a thread to keep the server responsive.
     article = await asyncio.to_thread(extract_article, html, settings.max_article_chars)
     return await generate_posts(
-        client, settings.llm_model, article, body.variants, settings.llm_max_attempts
+        client,
+        settings.llm_model,
+        article,
+        body.variants,
+        max_attempts=settings.llm_max_attempts,
+        temperature=settings.llm_temperature,
     )

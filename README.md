@@ -7,8 +7,7 @@ posts, and checks the answer before returning it. It works with a free local mod
 
 **Built with:** Python, FastAPI, Pydantic, httpx, trafilatura, OpenAI SDK, Pytest
 
-**Status:** in development. The API is covered by automated tests that use a simulated LLM.
-Testing with a real model is the next step.
+**Status:** in development. It works end to end with a local Llama 3.2 3B model.
 
 ## How it works
 
@@ -45,8 +44,9 @@ curl http://localhost:8000/api/posts \
 ```json
 {
   "source_title": "Title of the article",
-  "key_points": ["A fact from the article"],
-  "posts": [{"text": "The post", "length": 8}],
+  "posts": [
+    {"text": "The post", "length": 8, "source_quote": "The sentence it is based on"}
+  ],
   "model": "llama3.2:3b",
   "attempts": 1,
   "usage": {"input_tokens": 0, "output_tokens": 0}
@@ -89,24 +89,49 @@ src/url_to_post/
   fetcher.py     Safe page download
   extractor.py   Article text extraction
   generator.py   LLM prompt, validation and retries
+  grounding.py   Checks posts against the article
   x_length.py    Character counting by X's rules
   schemas.py     Request, response and LLM output models
   config.py      Settings from environment variables
   errors.py      Errors mapped to HTTP responses
-tests/           API, download and character count tests
+tests/           API, download, source check and character count tests
 ```
 
 ## Design decisions
 
 - **Article text is extracted with trafilatura, not an LLM.** This costs no tokens and is repeatable.
 - **The LLM's answer is never trusted.** It must match a schema, and post length is counted by
-  X's rules (links are 23, emoji are 2). Bad answers are retried with feedback.
+  X's rules (links are 23, emoji are 2). Good posts are kept, and only bad ones are retried, with
+  the reason.
+- **Every post needs a source.** The model must quote a sentence first, then write about it. Code
+  checks that the quote is really in the article, that the post adds no new numbers, and that it is
+  not just a copy.
 - **Private addresses are blocked**, including through redirects and DNS changes, because users
   choose which URL the server opens.
 - **Pages are treated as untrusted input.** The prompt tells the model to ignore instructions
   inside an article. This lowers the risk of prompt injection but cannot remove it.
 
+## What testing with a real model changed
+
+The first version passed all its tests with a simulated LLM. Llama 3.2 3B then showed problems the
+simulation had hidden:
+
+| Problem | Fix |
+|---|---|
+| Returned the example post from the prompt as its own answer | Removed the example |
+| Returned 5 posts when asked for 2 | The JSON schema now sets the exact number |
+| Joined two separate facts into a false claim | One quote per post, checked against the article |
+| Added numbers that were not in its quote | Every number is checked against the quote |
+| Copied sentences, or wrote as "I" | Both are rejected and retried |
+
+In a small check (three articles, two runs each, on an 8 GB M1 Mac), all six runs then returned both
+posts, in 6 to 17 seconds and 1 to 3 attempts. This is a sanity check, not a quality benchmark.
+
 ## Limits
+
+The source check catches invented quotes and numbers, but a post can still misread a real quote.
+Read each post next to its `source_quote` before publishing. Only the first 8,000 characters of an
+article are used, to fit a small model's memory.
 
 Some websites (Wikipedia, for example) refuse automated requests, and pages that need JavaScript
 or a login have no readable text. The API returns a clear error in both cases.
@@ -122,7 +147,7 @@ Tests fake the website and the LLM, so they need no network or API key.
 
 ## Roadmap
 
-- [ ] Test and tune with a real LLM
+- [x] Test and tune with a real LLM
 - [ ] Rate limiting and authentication (required before a public deployment)
 - [ ] Evaluation set for post quality
 - [ ] Saved history

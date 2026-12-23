@@ -16,6 +16,8 @@ class Settings(BaseSettings):
     llm_model: str = "llama3.2:3b"
     llm_timeout_seconds: float = 120
     llm_max_attempts: int = 3
+    # Low, because posts should stick to the article rather than be inventive.
+    llm_temperature: float = 0.3
 
     fetch_timeout_seconds: float = 15
     max_page_bytes: int = 3_000_000
