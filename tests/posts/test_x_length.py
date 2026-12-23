@@ -1,6 +1,6 @@
 import pytest
 
-from url_to_post.x_length import x_length
+from url_to_post.posts.x_length import x_length
 
 
 @pytest.mark.parametrize(

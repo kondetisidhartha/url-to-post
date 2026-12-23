@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 import trafilatura
 
-from .errors import NoContentError
+from ..core.errors import NoContentError
 
 MIN_ARTICLE_CHARS = 200
 

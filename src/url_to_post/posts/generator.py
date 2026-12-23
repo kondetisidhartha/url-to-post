@@ -3,10 +3,10 @@
 from openai import AsyncOpenAI
 from pydantic import ValidationError
 
-from .errors import GenerationError
+from ..core.errors import GenerationError
+from ..core.llm import ask_for_json
 from .extractor import Article
 from .grounding import is_copy, is_quote_in_article, speaks_as_author, unsupported_numbers
-from .llm import ask_for_json
 from .schemas import DraftPost, LLMDraft, Post, PostResponse, Usage
 from .x_length import MAX_POST_LENGTH, x_length
 

@@ -9,8 +9,8 @@ from urllib.parse import urlsplit
 
 import httpx
 
-from .config import Settings
-from .errors import LLMUnavailableError
+from ..core.config import Settings
+from ..core.errors import LLMUnavailableError
 from .schemas import LLMStatus
 
 START_TIMEOUT_SECONDS = 40
