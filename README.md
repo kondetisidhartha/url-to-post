@@ -9,6 +9,7 @@ works. It runs with a free local LLM, or a hosted one with your own API key.
 | Invoices: JSON Schema | Reads PDF invoices | Structured output by hand, over plain HTTP |
 | Invoices: Pydantic | Reads PDF invoices | Structured output with a class and the OpenAI SDK |
 | Images | Turns an article into a picture | A workflow with two models and human approval |
+| Control flow | Turns an outline into an article, a LinkedIn post and a picture description | Sequential, repeated, conditional and parallel steps |
 
 **Built with:** Python, FastAPI, Pydantic, Ollama, Pytest
 
@@ -122,6 +123,21 @@ IMAGE_API_KEY=your-key-here
 The key is separate from `LLM_API_KEY`, so text can stay free with Ollama. The image step has only
 been tested with a fake image service, not with a real key.
 
+## Control flow
+
+One workflow that uses all four patterns, shown as a live timeline:
+
+| Pattern | Step |
+|---|---|
+| Sequential | Write the first draft |
+| Repeat | Review and rewrite, up to three drafts |
+| Conditional | Leave the loop early when every outline point is covered |
+| Parallel | Write a LinkedIn post and describe a picture |
+
+For the review, the model answers one yes or no question for each outline point, and code turns the
+missing points into feedback. There is a sample outline in `samples/outlines`. With Ollama on one
+computer, the parallel steps overlap but did not finish sooner in testing.
+
 ## How posts are checked
 
 1. Downloads the page and extracts the article text.
@@ -153,6 +169,7 @@ src/url_to_post/
   posts/           Posts tab: generate and check
   invoices/        Both invoice tabs: read PDF, extract, check, save
   images/          Images tab: describe, approve, draw
+  workflow/        Control flow tab: steps, order, live progress
   static/          Web page, with one JavaScript file per tab
 samples/           Files to try the app with
 tests/             Same folders as the code

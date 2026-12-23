@@ -1,0 +1,5 @@
+- AI workflows and AI agents are often confused
+- A workflow follows steps that are fixed in code
+- An agent chooses its own next step and which tools to use
+- Workflows are easier to test and cheaper to run
+- People should still check the result, because models make mistakes
