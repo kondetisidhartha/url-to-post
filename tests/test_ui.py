@@ -1,4 +1,7 @@
-"""The web page, and the rules for who may start Ollama."""
+"""The web page, and the rules for who may start or stop Ollama."""
+
+import signal
+import subprocess
 
 import httpx
 import pytest
@@ -23,14 +26,19 @@ def client():
 
 
 @pytest.fixture
-def starts(monkeypatch):
+def actions(monkeypatch):
+    """Record start and stop requests instead of touching a real Ollama."""
     calls = []
 
-    async def fake_start(settings):
-        calls.append(settings)
-        return LLMStatus(model="m", local=True, running=True, model_ready=True)
+    def fake(name):
+        async def action(settings):
+            calls.append(name)
+            return LLMStatus(model="m", local=True, running=name == "start", model_ready=True)
 
-    monkeypatch.setattr(main.ollama, "start", fake_start)
+        return action
+
+    monkeypatch.setattr(main.ollama, "start", fake("start"))
+    monkeypatch.setattr(main.ollama, "stop_running", fake("stop"))
     return calls
 
 
@@ -62,13 +70,15 @@ def test_serves_page_and_its_files(client):
         assert client().get(f"/static/{name}").status_code == 200
 
 
+@pytest.mark.parametrize("action", ["start", "stop"])
 @pytest.mark.parametrize("origin", [None, LOCAL])
-def test_this_computer_can_start_ollama(client, starts, origin):
+def test_this_computer_can_control_ollama(client, actions, action, origin):
     headers = {"origin": origin} if origin else {}
-    assert client().post("/api/llm/start", headers=headers).status_code == 200
-    assert len(starts) == 1
+    assert client().post(f"/api/llm/{action}", headers=headers).status_code == 200
+    assert actions == [action]
 
 
+@pytest.mark.parametrize("action", ["start", "stop"])
 @pytest.mark.parametrize(
     ("setup", "origin"),
     [
@@ -81,10 +91,10 @@ def test_this_computer_can_start_ollama(client, starts, origin):
     ],
     ids=["other-machine", "public-host", "other-site", "other-port", "null-origin", "hosted-llm"],
 )
-def test_nobody_else_can_start_ollama(client, starts, setup, origin):
+def test_nobody_else_can_control_ollama(client, actions, action, setup, origin):
     headers = {"origin": origin} if origin else {}
-    assert client(**setup).post("/api/llm/start", headers=headers).status_code == 403
-    assert starts == []
+    assert client(**setup).post(f"/api/llm/{action}", headers=headers).status_code == 403
+    assert actions == []
 
 
 @pytest.mark.parametrize(
@@ -100,7 +110,7 @@ def test_reports_status(client, ollama_replies, reply, running, model_ready):
     ollama_replies(reply)
     data = client().get("/api/llm").json()
     assert (data["running"], data["model_ready"]) == (running, model_ready)
-    assert data["can_start"] is not running
+    assert (data["can_start"], data["can_stop"]) == (not running, running)
 
 
 def test_explains_when_ollama_is_not_installed(client, ollama_replies, monkeypatch):
@@ -109,3 +119,30 @@ def test_explains_when_ollama_is_not_installed(client, ollama_replies, monkeypat
     response = client().post("/api/llm/start")
     assert response.status_code == 503
     assert "not installed" in response.json()["detail"]
+
+
+def test_stop_only_signals_ollama(client, ollama_replies, monkeypatch):
+    """Port 11434 has an Ollama (42) and some other program (43)."""
+    names = {"42": "/opt/homebrew/bin/ollama", "43": "/usr/bin/python3"}
+
+    def fake_run(command, **_):
+        output = "42\n43\n" if command[0] == "lsof" else names[command[2]]
+        return subprocess.CompletedProcess(command, 0, stdout=output)
+
+    signals = []
+    monkeypatch.setattr(ollama.subprocess, "run", fake_run)
+    monkeypatch.setattr(ollama.os, "kill", lambda pid, sig: signals.append((pid, sig)))
+    ollama_replies(httpx.ConnectError("refused"))
+    response = client().post("/api/llm/stop")
+    assert response.status_code == 200
+    assert response.json()["can_start"] is True
+    assert signals == [(42, signal.SIGTERM)]
+
+
+def test_says_so_when_ollama_keeps_running(client, ollama_replies, monkeypatch):
+    monkeypatch.setattr(ollama, "find_ollama_pids", lambda _: [])
+    monkeypatch.setattr(ollama, "STOP_TIMEOUT_SECONDS", 0.05)
+    ollama_replies(httpx.Response(200, json={"data": []}))
+    response = client().post("/api/llm/stop")
+    assert response.status_code == 503
+    assert "still running" in response.json()["detail"]

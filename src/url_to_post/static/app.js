@@ -8,6 +8,7 @@ const show = (element, text) => {
 
 let ready = false;
 let busy = false;
+let switching = false;
 
 async function request(path, options) {
   let response;
@@ -26,7 +27,11 @@ async function request(path, options) {
 function showStatus(status) {
   ready = status.running && status.model_ready;
   $("llm-dot").className = `dot ${ready ? "ready" : "off"}`;
-  $("start").hidden = !status.can_start;
+  const action = status.can_stop ? "stop" : "start";
+  $("power").dataset.action = action;
+  $("power").textContent = action === "stop" ? "Stop Ollama" : "Start Ollama";
+  $("power").hidden = !(status.can_start || status.can_stop);
+  $("power").disabled = busy;
   $("generate").disabled = busy || !ready;
   if (ready) $("llm-text").textContent = `${status.model} is ready`;
   else if (status.running) {
@@ -40,24 +45,28 @@ async function checkStatus() {
   } catch (error) {
     ready = false;
     $("generate").disabled = true;
-    $("start").hidden = true;
+    $("power").hidden = true;
     $("llm-dot").className = "dot off";
     $("llm-text").textContent = error.message;
   }
 }
 
-async function startOllama() {
-  $("start").disabled = true;
-  $("llm-text").textContent = "Starting Ollama…";
+async function togglePower() {
+  const action = $("power").dataset.action;
+  switching = true;
+  $("power").disabled = true;
+  $("generate").disabled = true;
+  $("llm-text").textContent = action === "stop" ? "Stopping Ollama…" : "Starting Ollama…";
   show($("message"), "");
+  let failure = "";
   try {
-    showStatus(await request("/api/llm/start", { method: "POST" }));
+    await request(`/api/llm/${action}`, { method: "POST" });
   } catch (error) {
-    show($("message"), error.message);
-    await checkStatus();
-  } finally {
-    $("start").disabled = false;
+    failure = error.message;
   }
+  switching = false;
+  await checkStatus();
+  show($("message"), failure);
 }
 
 async function copy(button, text) {
@@ -94,7 +103,7 @@ function showResults(result, requested, seconds) {
 
 async function generate(event) {
   event.preventDefault();
-  if (busy || !ready) return;
+  if (busy || switching || !ready) return;
   let url = $("url").value.trim();
   if (!url) {
     show($("message"), "Enter an article URL.");
@@ -109,6 +118,7 @@ async function generate(event) {
   const tick = () => show($("progress"), `Reading the article and writing posts… ${elapsed()}s`);
   busy = true;
   $("generate").disabled = true;
+  $("power").disabled = true;
   $("results").hidden = true;
   show($("message"), "");
   tick();
@@ -131,7 +141,7 @@ async function generate(event) {
 }
 
 $("form").addEventListener("submit", generate);
-$("start").addEventListener("click", startOllama);
+$("power").addEventListener("click", togglePower);
 // Notice when Ollama is started or stopped somewhere else.
-window.addEventListener("focus", () => busy || checkStatus());
+window.addEventListener("focus", () => busy || switching || checkStatus());
 checkStatus();
