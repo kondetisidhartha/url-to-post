@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>URL to Post</title>
-    <meta name="description" content="Turn an article into posts for X with a free local LLM or your own API key. Each post is backed by a quote from the source." />
+    <meta name="description" content="LLM features built with Python and FastAPI: posts backed by quotes from an article, and structured data from PDF invoices. Runs with a free local LLM or an API key." />
     <link rel="icon" href="/static/icon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="/static/css/style.css" />
     <script src="/static/js/main.js" type="module"></script>
@@ -19,7 +19,8 @@
     <main>
       <div class="tabs" role="navigation" aria-label="Tools">
         <a href="#posts" aria-current="page">Posts</a>
-        <a href="#invoices">Invoices</a>
+        <a href="#invoices-json">Invoices: JSON Schema</a>
+        <a href="#invoices-pydantic">Invoices: Pydantic</a>
       </div>
 
       <header>
@@ -76,6 +77,196 @@
         <p id="invoices-empty" hidden>No invoices yet. Upload a PDF to get started.</p>
         <div id="invoices"></div>
       </div>
+
+      <section class="notes" data-tab="#posts" aria-label="How this works" hidden>
+        <h2>How this works</h2>
+        <p>Shows how to get reliable text from an LLM: ask for structured output, make every post quote its source, and check the answer with ordinary code before showing it.</p>
+        <details open>
+          <summary>Step by step</summary>
+          <ol>
+            <li><strong>Download the page.</strong> Private and local addresses are blocked, and every redirect is checked again.</li>
+            <li><strong>Extract the article.</strong> trafilatura removes menus and ads without using the LLM. Only the first 8,000 characters are sent, to fit a small model.</li>
+            <li><strong>Ask the model.</strong> It must return JSON with a source quote first and then the post, so the post is based on the quote.</li>
+            <li><strong>Check each post with code.</strong> The quote must be in the article, the numbers must be in the quote, and the post must fit X's 280 characters.</li>
+            <li><strong>Retry only what failed.</strong> Good posts are kept, and the model is told why the others were rejected. It gets three attempts.</li>
+          </ol>
+        </details>
+        <details>
+          <summary>The key code</summary>
+          <p class="file">posts/generator.py</p>
+          <pre data-source="posts/generator.py"><code>if not is_quote_in_article(draft.source_quote, article.text):
+    return "A source_quote was not copied word for word from the article."
+if numbers := unsupported_numbers(text, draft.source_quote):
+    return (
+        f"A post used numbers that are not in its source_quote: {', '.join(sorted(numbers))}."
+    )</code></pre>
+        </details>
+        <details>
+          <summary>Why it is built this way</summary>
+          <ul>
+            <li><strong>Code checks instead of a second LLM call.</strong> They are free, instant and give the same result every time.</li>
+            <li><strong>Chat Completions API.</strong> Ollama and many hosted providers support it, so changing the model only means changing settings.</li>
+            <li><strong>The number of posts is part of the schema.</strong> Asking for it in the prompt was not enough.</li>
+          </ul>
+        </details>
+        <details>
+          <summary>What went wrong with a real model</summary>
+          <ul>
+            <li><strong>It invented a claim</strong> that laptops can run Gemini 1.5 Pro. This is why every post now needs a quote.</li>
+            <li><strong>It returned the prompt's example post as its own.</strong> The example was removed.</li>
+            <li><strong>It returned five posts instead of two.</strong> The schema now fixes the exact number.</li>
+            <li><strong>It wrote as "I"</strong>, as if it were the author. Those posts are rejected.</li>
+          </ul>
+        </details>
+        <details>
+          <summary>Questions and answers</summary>
+          <dl class="qa">
+            <dt>Does this remove hallucinations?</dt>
+            <dd>No. It catches invented quotes and numbers. The model can still misread a real quote, so the quote is shown for a person to compare.</dd>
+            <dt>Why is the download step a security risk?</dt>
+            <dd>The user chooses the address, so the server could be made to read private pages such as cloud settings. This is called SSRF. The app checks the IP address and then connects to exactly that address.</dd>
+            <dt>What about instructions hidden in an article?</dt>
+            <dd>The prompt treats the article as untrusted, the output must follow a schema, and the model has no tools to misuse. This limits the damage but does not make prompt injection impossible.</dd>
+          </dl>
+        </details>
+      </section>
+
+      <section class="notes" data-tab="#invoices-json" aria-label="How this works" hidden>
+        <h2>How this works</h2>
+        <p>Shows structured output without any helper: the JSON Schema is written by hand and sent in a plain HTTP request. The next tab does the same job with Pydantic, so the two can be compared.</p>
+        <details open>
+          <summary>Step by step</summary>
+          <ol>
+            <li><strong>Read the PDF.</strong> pypdf extracts the text. Scanned images have none, so they are refused with an explanation.</li>
+            <li><strong>Describe the answer.</strong> A hand-written JSON Schema lists every field, its type and what it means.</li>
+            <li><strong>Send the request.</strong> httpx posts the schema to <code>/v1/responses</code> with <code>strict: true</code>, so the model can only answer in that shape.</li>
+            <li><strong>Unpack the answer.</strong> Code finds the text inside the response, parses the JSON and checks the types.</li>
+            <li><strong>Check and save.</strong> Values are compared with the PDF, wrong ones are retried with the reason, and the result goes into SQLite.</li>
+          </ol>
+        </details>
+        <details>
+          <summary>The key code</summary>
+          <p class="file">invoices/with_json_schema.py</p>
+          <pre data-source="invoices/with_json_schema.py"><code>def _object(**properties: dict) -&gt; dict:
+    # Strict mode requires both of these on every object: all keys, and no extra keys.
+    return {
+        "type": "object",
+        "properties": properties,
+        "required": list(properties),
+        "additionalProperties": False,
+    }
+</code></pre>
+          <p class="file">invoices/with_json_schema.py</p>
+          <pre data-source="invoices/with_json_schema.py"><code>"text": {
+    "format": {
+        "type": "json_schema",
+        "name": "invoice",
+        "strict": True,
+        "schema": INVOICE_SCHEMA,
+    }
+},</code></pre>
+        </details>
+        <details>
+          <summary>Why it is built this way</summary>
+          <ul>
+            <li><strong>It shows what an SDK hides</strong>: the schema, the login header, the error codes and the nested response.</li>
+            <li><strong>It works in any language.</strong> Only HTTP and JSON are needed.</li>
+            <li><strong>The cost is more code to maintain.</strong> The schema and the Python types describe the same data twice. A test compares their fields so they cannot drift apart.</li>
+          </ul>
+        </details>
+        <details>
+          <summary>What went wrong with a real model</summary>
+          <ul>
+            <li><strong>The tax rate was returned as the tax amount</strong>: 19 instead of 237.50. Percentages are now ignored, and subtotal + tax must equal the total.</li>
+            <li><strong>German amounts were misread.</strong> Code now rewrites 1.250,00 as 1250.00 before the model sees it.</li>
+            <li><strong>The model copied a number from the prompt's own example.</strong> The prompt no longer contains any example amounts.</li>
+            <li><strong>Missing values came back as "N/A".</strong> The schema allows null, and code turns such answers into null.</li>
+          </ul>
+        </details>
+        <details>
+          <summary>Questions and answers</summary>
+          <dl class="qa">
+            <dt>What does strict mode guarantee?</dt>
+            <dd>The shape, not the truth. The answer has every key with the right type, but a value can still be wrong. That is why the values are checked against the PDF.</dd>
+            <dt>What does strict mode require?</dt>
+            <dd>Every object must list all its keys as <code>required</code> and set <code>additionalProperties</code> to false. An optional value is written as a type that also allows null.</dd>
+            <dt>Is Pydantic used here at all?</dt>
+            <dd>Only after the answer arrives, to check the types and share the later steps with the other tab. The schema, the request and the parsing are done by hand.</dd>
+            <dt>Why not just ask for JSON in the prompt?</dt>
+            <dd>The model may add text around it, rename keys or leave some out. A schema prevents this while the answer is being generated.</dd>
+          </dl>
+        </details>
+      </section>
+
+      <section class="notes" data-tab="#invoices-pydantic" aria-label="How this works" hidden>
+        <h2>How this works</h2>
+        <p>Shows structured output with Pydantic and the OpenAI SDK. One Python class describes the data, and the SDK does everything the previous tab does by hand.</p>
+        <details open>
+          <summary>Step by step</summary>
+          <ol>
+            <li><strong>Read the PDF.</strong> The same as in the previous tab.</li>
+            <li><strong>Describe the answer.</strong> The <code>Invoice</code> class has typed fields, and each <code>Field(description=…)</code> tells the model what belongs there.</li>
+            <li><strong>Call <code>responses.parse</code>.</strong> The SDK turns the class into a strict JSON Schema and sends it.</li>
+            <li><strong>Use the answer.</strong> <code>output_parsed</code> is already an <code>Invoice</code> object with checked types, so the editor and other code know its fields.</li>
+            <li><strong>Check and save.</strong> The same checks as in the previous tab, so only the way of asking differs.</li>
+          </ol>
+        </details>
+        <details>
+          <summary>The key code</summary>
+          <p class="file">invoices/schemas.py</p>
+          <pre data-source="invoices/schemas.py"><code>class Invoice(BaseModel):
+    """The exact JSON shape the LLM must return. Anything not on the invoice must be null."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    vendor: Party = Field(description="Who issued the invoice and gets paid")
+    customer: Party = Field(description="Who the invoice is billed to")
+    invoice_number: str | None = Field(description="Invoice number, exactly as printed")
+    date: str | None = Field(description="Invoice date, exactly as printed")
+    currency: str | None = Field(description="Three-letter currency code, such as USD or EUR")
+    subtotal: float | None = Field(description="Amount before tax")
+    tax: float | None = Field(description="Tax as an amount of money, never the percentage rate")
+    total_amount: float | None = Field(description="Final amount to pay, including tax")</code></pre>
+          <p class="file">invoices/with_pydantic.py</p>
+          <pre data-source="invoices/with_pydantic.py"><code>response = await client.responses.parse(
+    model=model,
+    input=messages,
+    text_format=Invoice,
+    **options,
+)</code></pre>
+        </details>
+        <details>
+          <summary>Why it is built this way</summary>
+          <ul>
+            <li><strong>One source of truth.</strong> Adding a field to the class updates the schema, the parsing and the types together.</li>
+            <li><strong>Less code.</strong> There is no schema to write, no JSON to unpack and no login header to build.</li>
+            <li><strong>Fields can be null, but not left out.</strong> <code>str | None</code> without a default makes the model say when something is not on the invoice.</li>
+            <li><strong>The cost is a dependency.</strong> It needs Python and an SDK that supports this API.</li>
+          </ul>
+        </details>
+        <details>
+          <summary>What went wrong with a real model</summary>
+          <ul>
+            <li><strong>Both tabs had the same problems</strong>, because they use the same model. How the schema is written did not change what the model got wrong.</li>
+            <li><strong>The tax rate was returned as the tax amount</strong>: 19 instead of 237.50. Percentages are now ignored, and subtotal + tax must equal the total.</li>
+            <li><strong>German amounts were misread.</strong> Code now rewrites 1.250,00 as 1250.00 before the model sees it.</li>
+            <li><strong>The model copied a number from the prompt's own example.</strong> The prompt no longer contains any example amounts.</li>
+          </ul>
+        </details>
+        <details>
+          <summary>Questions and answers</summary>
+          <dl class="qa">
+            <dt>Which of the two would you use in a real project?</dt>
+            <dd>Pydantic, because there is less code to get wrong. Knowing the JSON Schema version helps when something fails, or when there is no SDK.</dd>
+            <dt>Are the results different?</dt>
+            <dd>Not in testing. Both read all four readable sample invoices correctly on the first try with Llama 3.2 3B, because the model receives nearly the same schema.</dd>
+            <dt>What if the answer does not fit the class?</dt>
+            <dd>Pydantic raises a validation error, and the app asks again. A model can also refuse, which gives an empty result, so that is handled too.</dd>
+            <dt>What is the difference between <code>parse</code> and <code>create</code>?</dt>
+            <dd><code>create</code> returns text that still has to be parsed. <code>parse</code> accepts a class and returns an object of that class.</dd>
+          </dl>
+        </details>
+      </section>
     </main>
 
     <dialog id="upload" aria-labelledby="upload-title">

@@ -144,9 +144,9 @@ details { border-top: 1px solid var(--line); padding-top: 0.9rem; }
 summary { font-weight: 600; cursor: pointer; }
 details p { margin: 0.6rem 0; }
 
-.tabs { display: flex; gap: 1.5rem; margin-bottom: 1.75rem; border-bottom: 1px solid var(--line); }
+.tabs { display: flex; gap: 1.5rem; overflow-x: auto; margin-bottom: 1.75rem; border-bottom: 1px solid var(--line); }
 .tabs a {
-  margin-bottom: -1px;
+  white-space: nowrap;
   padding: 0.5rem 0;
   border-bottom: 2px solid transparent;
   color: var(--muted);
@@ -174,6 +174,25 @@ input[type="file"] { height: auto; padding: 0.7rem; }
 input[type="file"]::file-selector-button { font: inherit; margin-right: 0.8rem; }
 .dialog-actions { display: flex; align-items: center; justify-content: flex-end; gap: 0.65rem; }
 .dialog-actions button { min-height: 2.5rem; }
+.notes { margin-top: 3rem; padding-top: 2rem; border-top: 1px solid var(--line); }
+.notes h2 { margin-bottom: 0.4rem; }
+.notes > p { margin: 0 0 1.4rem; color: var(--muted); }
+.notes details { padding: 0.9rem 0; }
+.notes ol, .notes ul { margin: 0.8rem 0 0; padding-left: 1.3rem; }
+.notes li { margin-bottom: 0.6rem; padding-left: 0.2rem; }
+.notes .file { margin: 0.9rem 0 0.3rem; font-family: ui-monospace, monospace; }
+.notes pre {
+  margin: 0;
+  padding: 0.8rem 1rem;
+  overflow-x: auto;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+}
+.qa { display: block; font-size: 1rem; }
+.qa dt { margin-top: 0.9rem; color: var(--text); font-weight: 600; }
+.qa dd { margin: 0.2rem 0 0; white-space: normal; }
+
 @media (max-width: 30rem) {
   dl { grid-template-columns: 1fr; gap: 0; }
   dd { margin-bottom: 0.6rem; }

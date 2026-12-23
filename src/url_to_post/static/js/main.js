@@ -3,27 +3,44 @@
 import { $ } from "./dom.js";
 import { EXAMPLE_INVOICE, EXAMPLE_POSTS } from "./examples.js";
 import { openGuide } from "./guide.js";
-import { loadInvoices, showInvoices } from "./invoices.js";
+import { selectMethod, showInvoices } from "./invoices.js";
 import { showResults } from "./posts.js";
 import { checkStatus, state, togglePower, whenPublic } from "./status.js";
 
 const TABS = {
-  "#posts": ["Turn an article into posts for X", "Each post is backed by a quote from the source."],
-  "#invoices": [
-    "Get data from PDF invoices",
-    "Values are checked against the PDF and saved on this computer.",
-  ],
+  "#posts": {
+    title: "Turn an article into posts for X",
+    subtitle: "Each post is backed by a quote from the source.",
+  },
+  "#invoices-json": {
+    title: "Read invoices with a JSON Schema",
+    subtitle: "Structured output by hand: my own schema and a plain HTTP request.",
+    method: "json-schema",
+  },
+  "#invoices-pydantic": {
+    title: "Read invoices with Pydantic",
+    subtitle: "Structured output with a Python class and the OpenAI SDK.",
+    method: "pydantic",
+  },
 };
 
 function showTab() {
-  const tab = location.hash === "#invoices" ? "#invoices" : "#posts";
-  [$("title").textContent, $("subtitle").textContent] = TABS[tab];
-  $("posts-panel").hidden = tab !== "#posts";
-  $("invoices-panel").hidden = tab !== "#invoices";
+  const hash = location.hash in TABS ? location.hash : "#posts";
+  const tab = TABS[hash];
+  $("title").textContent = tab.title;
+  $("subtitle").textContent = tab.subtitle;
+  $("posts-panel").hidden = hash !== "#posts";
+  $("invoices-panel").hidden = !tab.method;
+  for (const notes of document.querySelectorAll(".notes")) notes.hidden = notes.dataset.tab !== hash;
   for (const link of document.querySelectorAll(".tabs a")) {
-    if (link.hash === tab) link.setAttribute("aria-current", "page");
-    else link.removeAttribute("aria-current");
+    if (link.hash === hash) {
+      link.setAttribute("aria-current", "page");
+      // On a phone the tabs do not all fit, so bring the chosen one into view.
+      link.scrollIntoView({ block: "nearest", inline: "center" });
+    } else link.removeAttribute("aria-current");
   }
+  // Both invoice tabs share one panel, which shows the results of the chosen method.
+  if (tab.method) selectMethod(tab.method);
   if (location.hash === "#run") openGuide();
 }
 
@@ -47,4 +64,3 @@ showTab();
 // Notice when Ollama is started or stopped somewhere else.
 window.addEventListener("focus", () => state.busy || state.switching || state.isPublic || checkStatus());
 checkStatus();
-loadInvoices();

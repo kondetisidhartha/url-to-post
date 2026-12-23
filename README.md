@@ -1,7 +1,13 @@
 # URL to Post
 
-Paste an article URL and get posts for X (Twitter), written by a free local LLM or a hosted one
-with your own API key. Each post is shown with the sentence from the article it is based on.
+A practice project with practical LLM features, each in its own tab with an explanation of how it
+works. It runs with a free local LLM, or a hosted one with your own API key.
+
+| Tab | What it does | What it shows |
+|---|---|---|
+| Posts | Turns an article URL into posts for X | Checking LLM output against its source |
+| Invoices: JSON Schema | Reads PDF invoices | Structured output by hand, over plain HTTP |
+| Invoices: Pydantic | Reads PDF invoices | Structured output with a class and the OpenAI SDK |
 
 **Built with:** Python, FastAPI, Pydantic, Ollama, Pytest
 
@@ -82,14 +88,22 @@ API work too: change the address and model.
 
 ## Invoices
 
-The **Invoices** tab reads PDF invoices and returns the vendor, customer, date, subtotal, tax and
-total as structured data. Try it with the sample files in `samples/invoices`.
+Both invoice tabs read PDF invoices and return the vendor, customer, date, subtotal, tax and
+total as structured data. Try them with the sample files in `samples/invoices`. They do the same job
+in two ways:
+
+| | JSON Schema | Pydantic |
+|---|---|---|
+| Schema | Written by hand | Created from a Python class |
+| Request | Plain HTTP with httpx | OpenAI SDK, `responses.parse` |
+| Answer | JSON text, parsed in code | A typed `Invoice` object |
+| Code | `invoices/with_json_schema.py` | `invoices/with_pydantic.py` |
 
 Values are checked against the PDF, and subtotal + tax must equal the total. Anything that fails is
 marked so you can check it. Results are saved in `invoices.db` on your computer. With an API key,
 the invoice text is sent to the provider. Scanned PDFs without text are not supported.
 
-## How it works
+## How posts are checked
 
 1. Downloads the page and extracts the article text.
 2. Asks the model to quote a sentence from the article and write a post about it.
@@ -117,7 +131,7 @@ src/url_to_post/
   core/            Shared: settings, errors, LLM access, access rules
   ollama_server/   LLM status, and starting or stopping Ollama
   posts/           Posts tab: download, extract, generate, check
-  invoices/        Invoices tab: read PDF, extract, check, save
+  invoices/        Both invoice tabs: read PDF, extract, check, save
   static/          Web page, with one JavaScript file per tab
 samples/           Files to try the app with
 tests/             Same folders as the code
