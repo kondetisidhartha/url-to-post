@@ -8,6 +8,7 @@ works. It runs with a free local LLM, or a hosted one with your own API key.
 | Posts | Turns an article URL into posts for X | Checking LLM output against its source |
 | Invoices: JSON Schema | Reads PDF invoices | Structured output by hand, over plain HTTP |
 | Invoices: Pydantic | Reads PDF invoices | Structured output with a class and the OpenAI SDK |
+| Images | Turns an article into a picture | A workflow with two models and human approval |
 
 **Built with:** Python, FastAPI, Pydantic, Ollama, Pytest
 
@@ -103,6 +104,24 @@ Values are checked against the PDF, and subtotal + tax must equal the total. Any
 marked so you can check it. Results are saved in `invoices.db` on your computer. With an API key,
 the invoice text is sent to the provider. Scanned PDFs without text are not supported.
 
+## Images
+
+1. The text model reads an article and describes a picture. This is free with Ollama.
+2. You read the description and change it if you like.
+3. The image model draws it. **This step needs an API key** and costs about $0.005 per image, because
+   image models are too large for most laptops.
+
+Without a key, steps 1 and 2 still work, and the page explains what is missing. To add one, create it
+at [platform.openai.com](https://platform.openai.com/api-keys), add this line to `.env` in the project
+folder (create the file if needed), and restart the app:
+
+```
+IMAGE_API_KEY=your-key-here
+```
+
+The key is separate from `LLM_API_KEY`, so text can stay free with Ollama. The image step has only
+been tested with a fake image service, not with a real key.
+
 ## How posts are checked
 
 1. Downloads the page and extracts the article text.
@@ -130,8 +149,10 @@ src/url_to_post/
   main.py          Puts the app together
   core/            Shared: settings, errors, LLM access, access rules
   ollama_server/   LLM status, and starting or stopping Ollama
-  posts/           Posts tab: download, extract, generate, check
+  articles/        Shared: download a page safely, extract its text
+  posts/           Posts tab: generate and check
   invoices/        Both invoice tabs: read PDF, extract, check, save
+  images/          Images tab: describe, approve, draw
   static/          Web page, with one JavaScript file per tab
 samples/           Files to try the app with
 tests/             Same folders as the code

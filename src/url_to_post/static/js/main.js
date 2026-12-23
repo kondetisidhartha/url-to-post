@@ -1,8 +1,9 @@
 // Starts the page and switches between tabs. Each tab has its own file.
 
 import { $ } from "./dom.js";
-import { EXAMPLE_INVOICE, EXAMPLE_POSTS } from "./examples.js";
+import { EXAMPLE_DESCRIPTION, EXAMPLE_INVOICE, EXAMPLE_POSTS } from "./examples.js";
 import { openGuide } from "./guide.js";
+import { loadImageStatus, showPublicImages } from "./images.js";
 import { selectMethod, showInvoices } from "./invoices.js";
 import { showResults } from "./posts.js";
 import { checkStatus, state, togglePower, whenPublic } from "./status.js";
@@ -22,6 +23,10 @@ const TABS = {
     subtitle: "Structured output with a Python class and the OpenAI SDK.",
     method: "pydantic",
   },
+  "#images": {
+    title: "Turn an article into an image",
+    subtitle: "One model describes the picture, you approve it, and another model draws it.",
+  },
 };
 
 function showTab() {
@@ -31,6 +36,7 @@ function showTab() {
   $("subtitle").textContent = tab.subtitle;
   $("posts-panel").hidden = hash !== "#posts";
   $("invoices-panel").hidden = !tab.method;
+  $("images-panel").hidden = hash !== "#images";
   for (const notes of document.querySelectorAll(".notes")) notes.hidden = notes.dataset.tab !== hash;
   for (const link of document.querySelectorAll(".tabs a")) {
     if (link.hash === hash) {
@@ -41,6 +47,7 @@ function showTab() {
   }
   // Both invoice tabs share one panel, which shows the results of the chosen method.
   if (tab.method) selectMethod(tab.method);
+  if (hash === "#images") loadImageStatus();
   if (location.hash === "#run") openGuide();
 }
 
@@ -54,6 +61,7 @@ function showPublicPage() {
   $("open-upload").hidden = true;
   $("invoices-heading").textContent = "Example result";
   showInvoices([EXAMPLE_INVOICE]);
+  showPublicImages(EXAMPLE_DESCRIPTION);
 }
 
 whenPublic(showPublicPage);

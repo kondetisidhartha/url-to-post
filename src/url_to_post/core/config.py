@@ -35,6 +35,14 @@ class Settings(BaseSettings):
     max_invoice_chars: int = 8_000
     invoice_db_path: str = "invoices.db"
 
+    # Images need a hosted model and a separate key, so nothing is charged by surprise.
+    image_base_url: str = "https://api.openai.com/v1"
+    image_api_key: SecretStr = SecretStr("")
+    image_model: str = "gpt-image-2.5-sunburst"
+    image_size: str = "1536x1024"
+    image_quality: str = "low"
+    image_timeout_seconds: float = 180
+
     @property
     def is_local_llm(self) -> bool:
         return urlsplit(self.llm_base_url).hostname in LOCAL_HOSTS
@@ -42,8 +50,15 @@ class Settings(BaseSettings):
     @property
     def is_key_missing(self) -> bool:
         """A hosted LLM needs a real key, not the placeholder from .env.example."""
-        key = self.llm_api_key.get_secret_value().strip()
-        return not self.is_local_llm and key in ("", "your-key-here")
+        return not self.is_local_llm and _is_placeholder(self.llm_api_key)
+
+    @property
+    def is_image_key_missing(self) -> bool:
+        return _is_placeholder(self.image_api_key)
+
+
+def _is_placeholder(key: SecretStr) -> bool:
+    return key.get_secret_value().strip() in ("", "your-key-here")
 
 
 @lru_cache
