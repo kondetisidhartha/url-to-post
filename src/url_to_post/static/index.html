@@ -17,9 +17,14 @@
     </nav>
 
     <main>
+      <div class="tabs" role="navigation" aria-label="Tools">
+        <a href="#posts" aria-current="page">Posts</a>
+        <a href="#invoices">Invoices</a>
+      </div>
+
       <header>
-        <h1>Turn an article into posts for X</h1>
-        <p>Each post is backed by a quote from the source.</p>
+        <h1 id="title">Turn an article into posts for X</h1>
+        <p id="subtitle">Each post is backed by a quote from the source.</p>
       </header>
 
       <section id="public" hidden>
@@ -36,6 +41,7 @@
         <button id="power" type="button" class="secondary" hidden>Start Ollama</button>
       </section>
 
+      <div id="posts-panel">
       <form id="form" novalidate>
         <label for="url">Article URL</label>
         <input id="url" name="url" type="text" inputmode="url" autocomplete="url"
@@ -59,7 +65,30 @@
         <div id="posts"></div>
         <p id="details"></p>
       </section>
+      </div>
+
+      <div id="invoices-panel" hidden>
+        <button id="open-upload" type="button">Upload invoices</button>
+        <p id="invoice-progress" role="status" hidden></p>
+        <ul id="invoice-errors" role="alert" hidden></ul>
+        <h2 id="invoices-heading">Saved invoices</h2>
+        <p id="invoices-empty" hidden>No invoices yet. Upload a PDF to get started.</p>
+        <div id="invoices"></div>
+      </div>
     </main>
+
+    <dialog id="upload" aria-labelledby="upload-title">
+      <form id="upload-form" method="dialog">
+        <h2 id="upload-title">Upload invoices</h2>
+        <label for="files">PDF files, up to 5 MB each</label>
+        <input id="files" type="file" accept="application/pdf,.pdf" multiple />
+        <p>Only PDFs with text work. Scanned images are not supported.</p>
+        <div class="dialog-actions">
+          <button id="cancel-upload" type="button" class="secondary">Cancel</button>
+          <button id="send-upload" type="submit" disabled>Upload</button>
+        </div>
+      </form>
+    </dialog>
 
     <dialog id="guide" aria-labelledby="guide-title">
       <div class="guide-head">
@@ -135,6 +164,14 @@
       <p>Other providers with an OpenAI-compatible API also work. Change the address and model in <code>.env</code>.</p>
       </details>
     </dialog>
+
+    <template id="invoice-template">
+      <article>
+        <h3></h3>
+        <p class="file"></p>
+        <dl></dl>
+      </article>
+    </template>
 
     <template id="post-template">
       <article>

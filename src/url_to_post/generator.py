@@ -1,12 +1,12 @@
 """Ask the LLM for posts, check its answer, and retry with feedback when it is wrong."""
 
-import openai
 from openai import AsyncOpenAI
 from pydantic import ValidationError
 
-from .errors import GenerationError, LLMUnavailableError
+from .errors import GenerationError
 from .extractor import Article
 from .grounding import is_copy, is_quote_in_article, speaks_as_author, unsupported_numbers
+from .llm import ask_for_json
 from .schemas import DraftPost, LLMDraft, Post, PostResponse, Usage
 from .x_length import MAX_POST_LENGTH, x_length
 
@@ -92,7 +92,9 @@ async def generate_posts(
         attempts += 1
         missing = variants - len(accepted)
         messages = build_messages(article, missing, problems, accepted)
-        completion = await _call_llm(client, model, messages, missing, temperature)
+        completion = await ask_for_json(
+            client, model, messages, "draft", build_schema(missing), temperature
+        )
         if completion.usage:
             usage.input_tokens += completion.usage.prompt_tokens
             usage.output_tokens += completion.usage.completion_tokens
@@ -129,40 +131,3 @@ def build_schema(count: int) -> dict:
     schema = LLMDraft.model_json_schema()
     schema["properties"]["posts"] |= {"minItems": count, "maxItems": count}
     return schema
-
-
-async def _call_llm(
-    client: AsyncOpenAI,
-    model: str,
-    messages: list[dict[str, str]],
-    count: int,
-    temperature: float | None,
-):
-    try:
-        return await client.chat.completions.create(
-            model=model,
-            messages=messages,
-            **({} if temperature is None else {"temperature": temperature}),
-            response_format={
-                "type": "json_schema",
-                "json_schema": {"name": "draft", "strict": True, "schema": build_schema(count)},
-            },
-        )
-    except openai.APITimeoutError as exc:
-        raise LLMUnavailableError("The LLM took too long to answer.") from exc
-    except openai.APIConnectionError as exc:
-        raise LLMUnavailableError(
-            "Cannot reach the LLM. If you use Ollama, check that it is running."
-        ) from exc
-    except openai.AuthenticationError as exc:
-        raise LLMUnavailableError(
-            "The LLM provider rejected the API key. Check LLM_API_KEY in the .env file."
-        ) from exc
-    except openai.NotFoundError as exc:
-        raise LLMUnavailableError(
-            f"Model '{model}' was not found. With Ollama, run: ollama pull {model}"
-        ) from exc
-    except openai.RateLimitError as exc:
-        raise LLMUnavailableError("The LLM rate limit or credit limit was reached.") from exc
-    except openai.APIStatusError as exc:
-        raise LLMUnavailableError(f"The LLM returned HTTP {exc.status_code}.") from exc

@@ -23,6 +23,12 @@ class NoContentError(AppError):
     status_code = 422
 
 
+class InvalidFileError(AppError):
+    """The uploaded file is not a PDF we can read."""
+
+    status_code = 422
+
+
 class LLMUnavailableError(AppError):
     """The LLM provider is unreachable or rejected our request."""
 

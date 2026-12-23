@@ -5,18 +5,20 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, Request
+from fastapi import Depends, FastAPI, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from openai import AsyncOpenAI
 
 from .config import LOCAL_HOSTS, Settings, get_settings
-from .errors import AppError, LLMUnavailableError, NotAllowedError
+from .errors import AppError, InvalidFileError, LLMUnavailableError, NotAllowedError
 from .extractor import extract_article
 from .fetcher import fetch_html
 from .generator import generate_posts
+from .invoice_store import list_invoices, save_invoice
+from .invoices import extract_invoice, read_pdf_text
 from .ollama import OllamaServer, get_status
-from .schemas import LLMStatus, PostRequest, PostResponse
+from .schemas import LLMStatus, PostRequest, PostResponse, SavedInvoice
 
 STATIC_DIR = Path(__file__).parent / "static"
 PAGE_HEADERS = {
@@ -59,8 +61,8 @@ async def handle_app_error(_: Request, exc: AppError) -> JSONResponse:
     return JSONResponse(status_code=exc.status_code, content={"detail": str(exc)})
 
 
-def may_control_ollama(request: Request, settings: Settings) -> bool:
-    """Only this computer's own page may start or stop a program here.
+def is_this_computer(request: Request) -> bool:
+    """True for this computer's own page, which may control programs and see saved invoices.
 
     The client address stops other machines, the host name stops public deployments behind a
     proxy, and the origin stops other websites open in the same browser.
@@ -71,12 +73,16 @@ def may_control_ollama(request: Request, settings: Settings) -> bool:
         return False
     origin = request.headers.get("origin")
     own_origin = f"{request.url.scheme}://{request.url.netloc}"
-    return (
-        is_loopback
-        and request.url.hostname in LOCAL_HOSTS
-        and origin in (None, own_origin)
-        and settings.is_local_llm
-    )
+    return is_loopback and request.url.hostname in LOCAL_HOSTS and origin in (None, own_origin)
+
+
+def may_control_ollama(request: Request, settings: Settings) -> bool:
+    return is_this_computer(request) and settings.is_local_llm
+
+
+def require_this_computer(request: Request) -> None:
+    if not is_this_computer(request):
+        raise NotAllowedError("Invoices are only available on the computer that stores them.")
 
 
 @app.get("/", include_in_schema=False)
@@ -136,4 +142,36 @@ async def create_posts(
         body.variants,
         max_attempts=settings.llm_max_attempts,
         temperature=settings.llm_temperature if settings.is_local_llm else None,
+    )
+
+
+@app.get("/api/invoices", dependencies=[Depends(require_this_computer)])
+async def get_invoices(settings: SettingsDep) -> list[SavedInvoice]:
+    return await asyncio.to_thread(list_invoices, settings.invoice_db_path)
+
+
+@app.post("/api/invoices", dependencies=[Depends(require_this_computer)])
+async def upload_invoice(
+    file: UploadFile,
+    settings: SettingsDep,
+    client: Annotated[AsyncOpenAI, Depends(get_llm_client)],
+) -> SavedInvoice:
+    content = await file.read(settings.max_pdf_bytes + 1)
+    if len(content) > settings.max_pdf_bytes:
+        raise InvalidFileError(f"The file is over {settings.max_pdf_bytes // 1_000_000} MB.")
+    text = await asyncio.to_thread(read_pdf_text, content, settings.max_invoice_chars)
+    invoice, unverified = await extract_invoice(
+        client,
+        settings.llm_model,
+        text,
+        max_attempts=settings.llm_max_attempts,
+        temperature=0 if settings.is_local_llm else None,
+    )
+    return await asyncio.to_thread(
+        save_invoice,
+        settings.invoice_db_path,
+        filename=Path(file.filename or "invoice.pdf").name,
+        content=content,
+        invoice=invoice,
+        unverified=unverified,
     )

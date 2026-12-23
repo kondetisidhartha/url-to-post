@@ -28,6 +28,11 @@ class Settings(BaseSettings):
     # Keeps the prompt inside a small local model's context window.
     max_article_chars: int = 8_000
 
+    max_pdf_bytes: int = 5_000_000
+    # A longer invoice is refused, because cutting it off could lose the total.
+    max_invoice_chars: int = 8_000
+    invoice_db_path: str = "invoices.db"
+
     @property
     def is_local_llm(self) -> bool:
         return urlsplit(self.llm_base_url).hostname in LOCAL_HOSTS
