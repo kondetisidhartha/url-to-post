@@ -174,6 +174,33 @@ input[type="file"] { height: auto; padding: 0.7rem; }
 input[type="file"]::file-selector-button { font: inherit; margin-right: 0.8rem; }
 .dialog-actions { display: flex; align-items: center; justify-content: flex-end; gap: 0.65rem; }
 .dialog-actions button { min-height: 2.5rem; }
+#images-panel h2 { margin-bottom: 0.8rem; }
+#images-panel section { margin-top: 2.25rem; }
+#image-idea { margin: 0 0 1rem; color: var(--muted); }
+textarea {
+  display: block;
+  width: 100%;
+  margin: 0.4rem 0 1rem;
+  padding: 0.7rem 0.8rem;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  font: inherit;
+  resize: vertical;
+}
+.error { margin: 1.25rem 0 0; color: var(--bad); overflow-wrap: anywhere; }
+.progress { margin: 1.25rem 0 0; color: var(--muted); font-variant-numeric: tabular-nums; }
+.hint { margin: 0.6rem 0 0; color: var(--muted); font-size: 0.9rem; }
+.notice { margin-bottom: 1rem; padding: 1rem 1.25rem; background: var(--surface); border: 1px solid var(--warn); border-radius: 0.75rem; }
+.notice h3 { margin: 0; font-size: 1rem; }
+.notice p { margin: 0.4rem 0 0; }
+.notice ol { margin: 0.8rem 0 0; padding-left: 1.3rem; }
+.notice li { margin-bottom: 0.5rem; overflow-wrap: anywhere; }
+figure { margin: 1.5rem 0 0; }
+figure img { display: block; width: 100%; border-radius: 0.75rem; }
+figcaption { margin-top: 0.7rem; }
+
 .notes { margin-top: 3rem; padding-top: 2rem; border-top: 1px solid var(--line); }
 .notes h2 { margin-bottom: 0.4rem; }
 .notes > p { margin: 0 0 1.4rem; color: var(--muted); }

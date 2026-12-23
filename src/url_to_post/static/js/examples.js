@@ -41,3 +41,11 @@ export const EXAMPLE_POSTS = {
     },
   ],
 };
+
+// For http://paulgraham.com/greatwork.html
+export const EXAMPLE_DESCRIPTION = {
+  main_idea:
+    "Great work is often the result of a combination of curiosity, interest, and ambition, and requires taking action and being open to new experiences and opportunities.",
+  description:
+    "A person is shown standing in front of a large, old-fashioned keyhole with a magnifying glass in hand. The keyhole is surrounded by a halo of light, and the background is a warm, gradient blue, suggesting a sense of discovery and exploration. The art style is whimsical and dreamlike, with bold lines and textures.",
+};

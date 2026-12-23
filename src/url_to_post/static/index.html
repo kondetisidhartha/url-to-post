@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>URL to Post</title>
-    <meta name="description" content="LLM features built with Python and FastAPI: posts backed by quotes from an article, and structured data from PDF invoices. Runs with a free local LLM or an API key." />
+    <meta name="description" content="LLM features built with Python and FastAPI: posts backed by quotes from an article, structured data from PDF invoices, and images from articles. Runs with a free local LLM or an API key." />
     <link rel="icon" href="/static/icon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="/static/css/style.css" />
     <script src="/static/js/main.js" type="module"></script>
@@ -21,6 +21,7 @@
         <a href="#posts" aria-current="page">Posts</a>
         <a href="#invoices-json">Invoices: JSON Schema</a>
         <a href="#invoices-pydantic">Invoices: Pydantic</a>
+        <a href="#images">Images</a>
       </div>
 
       <header>
@@ -76,6 +77,47 @@
         <h2 id="invoices-heading">Saved invoices</h2>
         <p id="invoices-empty" hidden>No invoices yet. Upload a PDF to get started.</p>
         <div id="invoices"></div>
+      </div>
+
+      <div id="images-panel" hidden>
+        <form id="image-form" novalidate>
+          <h2>1. Describe a picture</h2>
+          <label for="image-url">Article URL</label>
+          <input id="image-url" type="text" inputmode="url" autocomplete="url"
+            autocapitalize="none" spellcheck="false" placeholder="https://example.com/article" />
+          <button class="needs-llm" type="submit">Write description</button>
+        </form>
+        <p id="image-message" class="error" role="alert" hidden></p>
+        <p id="image-progress" class="progress" role="status" hidden></p>
+
+        <section aria-labelledby="draw-title">
+          <h2 id="draw-title">2. Create the image</h2>
+          <p id="image-idea" hidden></p>
+          <label for="image-description">Description</label>
+          <textarea id="image-description" rows="7" maxlength="1000"
+            placeholder="Write a description above, or type your own."></textarea>
+          <div id="image-key" class="notice" hidden>
+            <h3>This step needs an API key</h3>
+            <p>
+              Drawing needs a much larger model than writing, too large for most laptops. So it uses
+              OpenAI's paid service, at about $0.005 per image. Everything else in this app is free
+              with Ollama, and nothing is charged without a key.
+            </p>
+            <ol>
+              <li>Create a key at <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener">platform.openai.com</a> and add credit to the account.</li>
+              <li>In the project folder, open <code>.env</code> or create it, and add this line: <code>IMAGE_API_KEY=your-key-here</code></li>
+              <li>Replace <code>your-key-here</code> with your key, then restart the app. Never share this file.</li>
+            </ol>
+          </div>
+          <button id="create-image" type="button" disabled>Create image</button>
+          <p id="image-price" class="hint" hidden></p>
+          <p id="create-message" class="error" role="alert" hidden></p>
+          <p id="create-progress" class="progress" role="status" hidden></p>
+          <figure id="image-result" hidden>
+            <img id="image" alt="" />
+            <figcaption><a id="download-image">Download image</a></figcaption>
+          </figure>
+        </section>
       </div>
 
       <section class="notes" data-tab="#posts" aria-label="How this works" hidden>
@@ -267,6 +309,72 @@ if numbers := unsupported_numbers(text, draft.source_quote):
           </dl>
         </details>
       </section>
+
+      <section class="notes" data-tab="#images" aria-label="How this works" hidden>
+        <h2>How this works</h2>
+        <p>Shows a workflow that combines two models: a free local one that writes, and a paid one that draws. A person approves the step in between, because the next one costs money.</p>
+        <details open>
+          <summary>Step by step</summary>
+          <ol>
+            <li><strong>Read the article.</strong> The same safe download and text extraction as in the Posts tab.</li>
+            <li><strong>Describe a picture.</strong> The local model first writes the main idea, then a scene that shows it. This step is free with Ollama.</li>
+            <li><strong>Check the description with code.</strong> It must have a sensible length, contain no writing such as signs, and not be copied from the article. Otherwise the model is told why and tries again.</li>
+            <li><strong>A person decides.</strong> The description can be changed, and nothing is sent until the button is clicked. This is called human-in-the-loop.</li>
+            <li><strong>Draw the image.</strong> The description goes to <code>/v1/images/generations</code>. The picture comes back as base64 text, which code turns into an image file.</li>
+          </ol>
+        </details>
+        <details>
+          <summary>The key code</summary>
+          <p class="file">images/generator.py</p>
+          <pre data-source="images/generator.py"><code>response = await client.images.generate(
+    model=model,
+    prompt=f"{description}\n\n{NO_TEXT}",
+    size=size,
+    quality=quality,
+    n=1,
+)</code></pre>
+          <p class="file">images/describer.py</p>
+          <pre data-source="images/describer.py"><code>if QUOTED_TEXT.search(description) or WRITING.search(description):
+    return (
+        "The picture had writing in it, such as a sign. Describe a picture without any words."
+    )
+if is_copied(description, article):
+    return "The description was copied from the article. Describe your own picture of its idea."</code></pre>
+        </details>
+        <details>
+          <summary>Why it is built this way</summary>
+          <ul>
+            <li><strong>Each model does what it is good at.</strong> A small free model is enough to write three sentences, so only the picture costs money.</li>
+            <li><strong>Two separate requests.</strong> Describing and drawing are different endpoints, so the page can stop and ask in between.</li>
+            <li><strong>No automatic retries for the image.</strong> A repeated request could be charged twice. Text requests are safe to repeat.</li>
+            <li><strong>The app works without the key.</strong> A missing key only switches off the last step and explains what to do.</li>
+          </ul>
+        </details>
+        <details>
+          <summary>What went wrong with a real model</summary>
+          <ul>
+            <li><strong>It described a sign with words on it</strong>, although the prompt forbids text. Image models often misspell writing, so code now rejects it.</li>
+            <li><strong>It copied an example from the article</strong> instead of describing the topic. Seven of the article's words in a row now count as a copy.</li>
+            <li><strong>A reworded copy can still get through.</strong> Code cannot judge meaning, which is one more reason for a person to read the description.</li>
+            <li><strong>Only the first half is tested with a real model.</strong> The image step has only been tested with a fake service, because no key was used.</li>
+          </ul>
+        </details>
+        <details>
+          <summary>Questions and answers</summary>
+          <dl class="qa">
+            <dt>Why does this step need a key when the others do not?</dt>
+            <dd>The other tabs use a 3-billion-parameter text model that fits in this computer's memory. The smallest image model listed for Ollama is a 5.7 GB download, which is too much for a computer with 8 GB of memory. So the image is drawn by a paid service.</dd>
+            <dt>Is this an AI agent?</dt>
+            <dd>No, it is a workflow. The steps and their order are fixed in code. An agent decides for itself which step comes next.</dd>
+            <dt>Why not send the whole article to the image model?</dt>
+            <dd>It works, but the longer text costs more and the result is harder to control. A short description can be read, checked and changed first.</dd>
+            <dt>How are surprise costs prevented?</dt>
+            <dd>The image key is separate from the text key, only a click creates an image, requests are never repeated automatically, and only this computer's own page can use the key.</dd>
+            <dt>How can this be tested without paying?</dt>
+            <dd>The automated tests replace the image service with a fake one that returns a tiny picture. They cover the request, the errors and a missing key. How good a real image looks still has to be judged with a real key.</dd>
+          </dl>
+        </details>
+      </section>
     </main>
 
     <dialog id="upload" aria-labelledby="upload-title">
@@ -322,6 +430,7 @@ if numbers := unsupported_numbers(text, draft.source_quote):
         </li>
       </ol>
       <p>Next time you only need the last step. The page has a button to start and stop Ollama.</p>
+      <p>Creating a picture in the Images tab is the one step that also needs an API key. The tab explains how to add it.</p>
       </details>
       <details name="way">
       <summary>With an API key: no model to download, paid per use</summary>

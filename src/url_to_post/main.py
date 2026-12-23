@@ -10,6 +10,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from .core.errors import AppError
+from .images.router import router as images_router
 from .invoices.router import router as invoices_router
 from .ollama_server.router import ollama
 from .ollama_server.router import router as ollama_router
@@ -17,7 +18,10 @@ from .posts.router import router as posts_router
 
 STATIC_DIR = Path(__file__).parent / "static"
 PAGE_HEADERS = {
-    "Content-Security-Policy": "default-src 'self'; frame-ancestors 'none'; base-uri 'none'",
+    # Created images are shown from the browser's memory, which needs blob:.
+    "Content-Security-Policy": (
+        "default-src 'self'; img-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'"
+    ),
     "Referrer-Policy": "no-referrer",
 }
 
@@ -37,6 +41,7 @@ app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 app.include_router(ollama_router)
 app.include_router(posts_router)
 app.include_router(invoices_router)
+app.include_router(images_router)
 
 
 @app.exception_handler(AppError)

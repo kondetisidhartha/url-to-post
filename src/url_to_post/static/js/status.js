@@ -7,11 +7,16 @@ export const state = { ready: false, busy: false, switching: false, isPublic: fa
 let onPublicPage = () => {};
 export const whenPublic = (callback) => (onPublicPage = callback);
 
+// Lets a tab update buttons that depend on more than the LLM.
+let onButtonsChange = () => {};
+export const whenButtonsChange = (callback) => (onButtonsChange = callback);
+
 export const isBlocked = () => state.busy || state.switching || !state.ready;
 
 export function updateButtons() {
   for (const button of document.querySelectorAll(".needs-llm")) button.disabled = isBlocked();
   $("power").disabled = state.busy || state.switching;
+  onButtonsChange();
 }
 
 function showStatus(status) {

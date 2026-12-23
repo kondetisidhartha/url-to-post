@@ -35,8 +35,20 @@ class LLMUnavailableError(AppError):
     status_code = 503
 
 
+class ImageUnavailableError(AppError):
+    """The image service is unreachable or rejected our request."""
+
+    status_code = 503
+
+
+class KeyMissingError(AppError):
+    """The feature needs an API key that is not set."""
+
+    status_code = 503
+
+
 class GenerationError(AppError):
-    """The LLM answered, but never with a usable post."""
+    """The LLM answered, but never with a usable result."""
 
     status_code = 502
 

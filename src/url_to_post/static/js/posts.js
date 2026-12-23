@@ -1,6 +1,6 @@
 // Posts tab.
 
-import { $, copy, request, show } from "./dom.js";
+import { $, copy, postJson, readUrl, show, startTimer } from "./dom.js";
 import { checkStatus, isBlocked, state, updateButtons } from "./status.js";
 
 export function showResults(result, requested, seconds) {
@@ -28,36 +28,26 @@ export function showResults(result, requested, seconds) {
 async function generate(event) {
   event.preventDefault();
   if (isBlocked()) return;
-  let url = $("url").value.trim();
+  const url = readUrl($("url"));
   if (!url) {
     show($("message"), "Enter an article URL.");
     $("url").focus();
     return;
   }
-  if (!/^[a-z][a-z\d+.-]*:\/\//i.test(url)) url = `https://${url}`;
 
   const variants = Number($("variants").value);
-  const started = Date.now();
-  const elapsed = () => Math.round((Date.now() - started) / 1000);
-  const tick = () => show($("progress"), `Reading the article and writing posts… ${elapsed()}s`);
   state.busy = true;
   updateButtons();
   $("results").hidden = true;
   show($("message"), "");
-  tick();
-  const timer = setInterval(tick, 1000);
+  const stopTimer = startTimer($("progress"), "Reading the article and writing posts");
   try {
-    const result = await request("/api/posts", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ url, variants }),
-    });
-    showResults(result, variants, elapsed());
+    const result = await postJson("/api/posts", { url, variants });
+    showResults(result, variants, stopTimer());
   } catch (error) {
     show($("message"), error.message);
   } finally {
-    clearInterval(timer);
-    show($("progress"), "");
+    stopTimer();
     state.busy = false;
     await checkStatus();
   }

@@ -9,9 +9,9 @@ from fastapi.testclient import TestClient
 from openai import AsyncOpenAI
 
 from url_to_post import main
+from url_to_post.articles import reader
 from url_to_post.core import llm
 from url_to_post.core.config import Settings, get_settings
-from url_to_post.posts import router
 
 HOSTED = "https://llm.example/v1"
 SENTENCE = "Honey bees tell each other where flowers are by dancing in the hive."
@@ -25,7 +25,7 @@ def use(monkeypatch, handler=None, **settings):
     async def fake_fetch(*_, **__):
         return f"<html><body><article><p>{SENTENCE}</p><p>{'More. ' * 80}</p></article>"
 
-    monkeypatch.setattr(router, "fetch_html", fake_fetch)
+    monkeypatch.setattr(reader, "fetch_html", fake_fetch)
     if handler:
         monkeypatch.setattr(
             llm,
@@ -91,3 +91,4 @@ def test_example_file_only_needs_a_key():
     settings = Settings(_env_file=Path(__file__).parents[2] / ".env.example")
     assert settings.is_key_missing
     assert not settings.is_local_llm
+    assert settings.is_image_key_missing
