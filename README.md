@@ -1,6 +1,6 @@
 # URL to Post
 
-A Python API that turns an article URL into ready-to-publish X (Twitter) posts using an LLM.
+A Python API and web page that turn an article URL into X (Twitter) posts using an LLM.
 
 You send a URL. The service downloads the page safely, extracts the article text, asks an LLM for
 posts, and checks the answer before returning it. It works with a free local model or a hosted one.
@@ -27,7 +27,11 @@ cp .env.example .env
 uv run uvicorn url_to_post.main:app --reload
 ```
 
-Open <http://localhost:8000/docs>, choose `POST /api/posts`, then **Try it out**.
+Open <http://localhost:8000>. If Ollama is not running, click **Start Ollama**. Then paste an
+article URL and click **Generate**. Each post is shown with the sentence it is based on.
+
+Stopping the app also stops Ollama if the page started it. An Ollama you started yourself is left
+alone. The API documentation is at <http://localhost:8000/docs>.
 
 ## API
 
@@ -60,7 +64,13 @@ curl http://localhost:8000/api/posts \
 | 502 | The website could not be downloaded, or the LLM gave no usable post |
 | 503 | The LLM is unreachable, or rejected the request |
 
-`GET /health` returns `{"status": "ok"}`.
+Other endpoints:
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /api/llm` | Shows whether the LLM is running and the model is downloaded |
+| `POST /api/llm/start` | Starts Ollama. Returns 403 unless called from the same computer |
+| `GET /health` | Returns `{"status": "ok"}` |
 
 ## Connect an LLM
 
@@ -73,7 +83,8 @@ changing three values in `.env`, not code.
 | [Ollama](https://ollama.com), runs on your computer (default) | Free | None |
 | OpenAI | Paid per use | From platform.openai.com |
 
-For Ollama, install and start it, then download the default model (about 2 GB):
+For Ollama, install it, start it from the web page or with `ollama serve`, then download the
+default model (about 2 GB):
 
 ```bash
 ollama pull llama3.2:3b
@@ -92,9 +103,11 @@ src/url_to_post/
   grounding.py   Checks posts against the article
   x_length.py    Character counting by X's rules
   schemas.py     Request, response and LLM output models
+  ollama.py      LLM status, and starting a local Ollama
+  static/        Web page (plain HTML, CSS and JavaScript)
   config.py      Settings from environment variables
   errors.py      Errors mapped to HTTP responses
-tests/           API, download, source check and character count tests
+tests/           API, download, source check, web page and character count tests
 ```
 
 ## Design decisions
@@ -108,6 +121,8 @@ tests/           API, download, source check and character count tests
   not just a copy.
 - **Private addresses are blocked**, including through redirects and DNS changes, because users
   choose which URL the server opens.
+- **Only this computer can start Ollama.** The endpoint runs one fixed command, and refuses other
+  machines, public host names and requests sent by other websites.
 - **Pages are treated as untrusted input.** The prompt tells the model to ignore instructions
   inside an article. This lowers the risk of prompt injection but cannot remove it.
 
@@ -151,4 +166,4 @@ Tests fake the website and the LLM, so they need no network or API key.
 - [ ] Rate limiting and authentication (required before a public deployment)
 - [ ] Evaluation set for post quality
 - [ ] Saved history
-- [ ] Web UI
+- [x] Web UI

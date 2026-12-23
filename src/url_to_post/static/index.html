@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>URL to Post</title>
+    <link rel="icon" href="/static/icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/static/style.css" />
+    <script src="/static/app.js" defer></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>URL to Post</h1>
+        <p>Turn an article into posts for X, each backed by a quote from the source.</p>
+      </header>
+
+      <section class="llm" aria-label="Language model">
+        <span id="llm-dot" class="dot" aria-hidden="true"></span>
+        <p id="llm-text" role="status">Checking the model…</p>
+        <button id="start" type="button" class="secondary" hidden>Start Ollama</button>
+      </section>
+
+      <form id="form" novalidate>
+        <label for="url">Article URL</label>
+        <input id="url" name="url" type="text" inputmode="url" autocomplete="url"
+          autocapitalize="none" spellcheck="false" placeholder="https://example.com/article" />
+        <div class="row">
+          <label for="variants">Posts</label>
+          <select id="variants" name="variants">
+            <option>1</option>
+            <option selected>2</option>
+            <option>3</option>
+          </select>
+          <button id="generate" type="submit">Generate</button>
+        </div>
+      </form>
+
+      <p id="message" role="alert" hidden></p>
+      <p id="progress" role="status" hidden></p>
+      <section id="results" aria-label="Generated posts" hidden>
+        <h2 id="source"></h2>
+        <div id="posts"></div>
+        <p id="details"></p>
+      </section>
+    </main>
+
+    <template id="post-template">
+      <article>
+        <p class="text"></p>
+        <blockquote></blockquote>
+        <footer>
+          <span class="count"></span>
+          <button type="button" class="secondary">Copy</button>
+        </footer>
+      </article>
+    </template>
+  </body>
+</html>

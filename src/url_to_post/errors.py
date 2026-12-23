@@ -33,3 +33,9 @@ class GenerationError(AppError):
     """The LLM answered, but never with a usable post."""
 
     status_code = 502
+
+
+class NotAllowedError(AppError):
+    """The action is only available from this computer."""
+
+    status_code = 403
