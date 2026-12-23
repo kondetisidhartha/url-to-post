@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field, HttpUrl
+from pydantic import BaseModel, ConfigDict, Field, HttpUrl
 
 
 class PostRequest(BaseModel):
@@ -6,16 +6,27 @@ class PostRequest(BaseModel):
     variants: int = Field(default=2, ge=1, le=3, description="How many different posts to write")
 
 
+class DraftPost(BaseModel):
+    """One post as the LLM must return it. The quote comes first so the post is based on it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    source_quote: str = Field(description="One sentence copied word for word from the article")
+    text: str = Field(description="The finished X post, based only on source_quote")
+
+
 class LLMDraft(BaseModel):
     """The exact JSON shape the LLM must return."""
 
-    key_points: list[str] = Field(description="3 to 5 short facts taken from the article")
-    posts: list[str] = Field(description="The finished X posts, each with a different angle")
+    model_config = ConfigDict(extra="forbid")
+
+    posts: list[DraftPost]
 
 
 class Post(BaseModel):
     text: str
     length: int = Field(description="Length as counted by X (limit 280)")
+    source_quote: str = Field(description="The sentence in the article that the post is based on")
 
 
 class Usage(BaseModel):
@@ -25,7 +36,6 @@ class Usage(BaseModel):
 
 class PostResponse(BaseModel):
     source_title: str | None
-    key_points: list[str]
     posts: list[Post]
     model: str
     attempts: int
