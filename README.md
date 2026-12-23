@@ -27,11 +27,12 @@ cp .env.example .env
 uv run uvicorn url_to_post.main:app --reload
 ```
 
-Open <http://localhost:8000>. If Ollama is not running, click **Start Ollama**. Then paste an
+Open <http://localhost:8000>. The button at the top starts Ollama, or stops it
+when it is running. Then paste an
 article URL and click **Generate**. Each post is shown with the sentence it is based on.
 
-Stopping the app also stops Ollama if the page started it. An Ollama you started yourself is left
-alone. The API documentation is at <http://localhost:8000/docs>.
+**Stop Ollama** also stops one you started yourself, so other programs using it lose access. Closing
+the app only stops an Ollama that the page started. The API documentation is at <http://localhost:8000/docs>.
 
 ## API
 
@@ -70,6 +71,7 @@ Other endpoints:
 |---|---|
 | `GET /api/llm` | Shows whether the LLM is running and the model is downloaded |
 | `POST /api/llm/start` | Starts Ollama. Returns 403 unless called from the same computer |
+| `POST /api/llm/stop` | Stops Ollama, with the same restriction |
 | `GET /health` | Returns `{"status": "ok"}` |
 
 ## Connect an LLM
@@ -103,7 +105,7 @@ src/url_to_post/
   grounding.py   Checks posts against the article
   x_length.py    Character counting by X's rules
   schemas.py     Request, response and LLM output models
-  ollama.py      LLM status, and starting a local Ollama
+  ollama.py      LLM status, and starting or stopping a local Ollama
   static/        Web page (plain HTML, CSS and JavaScript)
   config.py      Settings from environment variables
   errors.py      Errors mapped to HTTP responses
@@ -121,8 +123,8 @@ tests/           API, download, source check, web page and character count tests
   not just a copy.
 - **Private addresses are blocked**, including through redirects and DNS changes, because users
   choose which URL the server opens.
-- **Only this computer can start Ollama.** The endpoint runs one fixed command, and refuses other
-  machines, public host names and requests sent by other websites.
+- **Only this computer can start or stop Ollama.** The endpoints refuse other machines, public host
+  names and requests sent by other websites. Stop checks that the program really is Ollama.
 - **Pages are treated as untrusted input.** The prompt tells the model to ignore instructions
   inside an article. This lowers the risk of prompt injection but cannot remove it.
 

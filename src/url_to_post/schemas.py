@@ -48,3 +48,4 @@ class LLMStatus(BaseModel):
     running: bool
     model_ready: bool = Field(description="False when the model still has to be downloaded")
     can_start: bool = Field(default=False, description="True when this page may start Ollama")
+    can_stop: bool = Field(default=False, description="True when this page may stop Ollama")

@@ -56,8 +56,8 @@ async def handle_app_error(_: Request, exc: AppError) -> JSONResponse:
     return JSONResponse(status_code=exc.status_code, content={"detail": str(exc)})
 
 
-def may_start_ollama(request: Request, settings: Settings) -> bool:
-    """Only this computer's own page may start a program here.
+def may_control_ollama(request: Request, settings: Settings) -> bool:
+    """Only this computer's own page may start or stop a program here.
 
     The client address stops other machines, the host name stops public deployments behind a
     proxy, and the origin stops other websites open in the same browser.
@@ -83,17 +83,29 @@ async def page() -> FileResponse:
 
 @app.get("/api/llm")
 async def llm_status(request: Request, settings: SettingsDep) -> LLMStatus:
-    return await get_status(settings, can_start=may_start_ollama(request, settings))
+    return await get_status(settings, can_control=may_control_ollama(request, settings))
 
 
 @app.post("/api/llm/start")
 async def start_llm(request: Request, settings: SettingsDep) -> LLMStatus:
-    if not may_start_ollama(request, settings):
-        raise NotAllowedError("Ollama can only be started from the computer it runs on.")
+    if not may_control_ollama(request, settings):
+        raise NotAllowedError("Ollama can only be controlled from the computer it runs on.")
     try:
         return await ollama.start(settings)
     except TimeoutError as exc:
         raise LLMUnavailableError("Ollama did not start in time. Run: ollama serve") from exc
+
+
+@app.post("/api/llm/stop")
+async def stop_llm(request: Request, settings: SettingsDep) -> LLMStatus:
+    if not may_control_ollama(request, settings):
+        raise NotAllowedError("Ollama can only be controlled from the computer it runs on.")
+    try:
+        return await ollama.stop_running(settings)
+    except TimeoutError as exc:
+        raise LLMUnavailableError(
+            "Ollama is still running. Stop it in the app or terminal where it was started."
+        ) from exc
 
 
 @app.get("/health")
