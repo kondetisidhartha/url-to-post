@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>URL to Post</title>
-    <meta name="description" content="Turn an article into posts for X with an LLM on your own computer. Each post is backed by a quote from the source." />
+    <meta name="description" content="Turn an article into posts for X with a free local LLM or your own API key. Each post is backed by a quote from the source." />
     <link rel="icon" href="/static/icon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="/static/style.css" />
     <script src="/static/app.js" defer></script>
@@ -24,8 +24,8 @@
 
       <section id="public" hidden>
         <p>
-          This app writes posts with an LLM on your own computer, so this page can only show an
-          example. Setup takes a few commands.
+          The app runs on your own computer, with a free local LLM or your own API key, so this page
+          can only show an example. Setup takes a few commands.
         </p>
         <button id="public-guide" type="button">See how to run it</button>
       </section>
@@ -66,7 +66,10 @@
         <h2 id="guide-title">Run it on your computer</h2>
         <button id="close-guide" type="button" class="secondary">Close</button>
       </div>
-      <p>It's free, and no account or API key is needed. Tested on a Mac with 8 GB of memory.</p>
+      <p>There are two ways. Choose the one that suits you.</p>
+      <details name="way" open>
+      <summary>With Ollama: free, no account</summary>
+      <p>The model runs on your computer. Tested on a Mac with 8 GB of memory.</p>
       <ol>
         <li>
           <h3>Install Ollama and uv</h3>
@@ -98,6 +101,39 @@
         </li>
       </ol>
       <p>Next time you only need the last step. The page has a button to start and stop Ollama.</p>
+      </details>
+      <details name="way">
+      <summary>With an API key: no model to download, paid per use</summary>
+      <p>A hosted model writes the posts, so article text is sent to the provider. The key is billed to you.</p>
+      <ol>
+        <li>
+          <h3>Install uv</h3>
+          <p>With Homebrew, or from <a href="https://docs.astral.sh/uv/" target="_blank" rel="noopener">docs.astral.sh/uv</a>.</p>
+          <div class="command"><pre><code>brew install uv</code></pre><button type="button" class="secondary">Copy</button></div>
+        </li>
+        <li>
+          <h3>Get the code</h3>
+          <div class="command"><pre><code>git clone https://github.com/kondetisidhartha/url-to-post.git</code></pre><button type="button" class="secondary">Copy</button></div>
+        </li>
+        <li>
+          <h3>Create your settings file</h3>
+          <div class="command"><pre><code>cd url-to-post &amp;&amp; cp .env.example .env</code></pre><button type="button" class="secondary">Copy</button></div>
+        </li>
+        <li>
+          <h3>Add your key</h3>
+          <p>
+            Create one at <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener">platform.openai.com</a>,
+            then open <code>.env</code> and replace <code>your-key-here</code>. Never share this file.
+          </p>
+        </li>
+        <li>
+          <h3>Start the app</h3>
+          <div class="command"><pre><code>uv run uvicorn url_to_post.main:app</code></pre><button type="button" class="secondary">Copy</button></div>
+          <p>Open <code>http://localhost:8000</code> and paste an article URL.</p>
+        </li>
+      </ol>
+      <p>Other providers with an OpenAI-compatible API also work. Change the address and model in <code>.env</code>.</p>
+      </details>
     </dialog>
 
     <template id="post-template">

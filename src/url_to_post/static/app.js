@@ -51,7 +51,7 @@ async function request(path, options) {
 }
 
 function showStatus(status) {
-  ready = status.running && status.model_ready;
+  ready = status.running && status.model_ready && !status.key_missing;
   $("llm-dot").className = `dot ${ready ? "ready" : "off"}`;
   const action = status.can_stop ? "stop" : "start";
   $("power").dataset.action = action;
@@ -60,7 +60,9 @@ function showStatus(status) {
   $("power").disabled = busy;
   $("generate").disabled = busy || !ready;
   if (ready) $("llm-text").textContent = `${status.model} is ready`;
-  else if (status.running) {
+  else if (status.key_missing) {
+    $("llm-text").textContent = "API key missing. Add LLM_API_KEY to .env, then restart the app.";
+  } else if (status.running) {
     $("llm-text").textContent = `Model missing. Run: ollama pull ${status.model}`;
   } else $("llm-text").textContent = "Ollama is not running";
 }

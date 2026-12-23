@@ -10,12 +10,12 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from openai import AsyncOpenAI
 
-from .config import Settings, get_settings
+from .config import LOCAL_HOSTS, Settings, get_settings
 from .errors import AppError, LLMUnavailableError, NotAllowedError
 from .extractor import extract_article
 from .fetcher import fetch_html
 from .generator import generate_posts
-from .ollama import LOCAL_HOSTS, OllamaServer, get_status, is_local_llm
+from .ollama import OllamaServer, get_status
 from .schemas import LLMStatus, PostRequest, PostResponse
 
 STATIC_DIR = Path(__file__).parent / "static"
@@ -42,9 +42,12 @@ SettingsDep = Annotated[Settings, Depends(get_settings)]
 
 
 async def get_llm_client(settings: SettingsDep) -> AsyncIterator[AsyncOpenAI]:
+    if settings.is_key_missing:
+        raise LLMUnavailableError("Add your LLM_API_KEY to the .env file, then restart the app.")
     async with AsyncOpenAI(
         base_url=settings.llm_base_url,
-        api_key=settings.llm_api_key.get_secret_value(),
+        # The library requires a value, even though Ollama ignores it.
+        api_key=settings.llm_api_key.get_secret_value().strip() or "not-needed",
         timeout=settings.llm_timeout_seconds,
         max_retries=1,
     ) as client:
@@ -72,7 +75,7 @@ def may_control_ollama(request: Request, settings: Settings) -> bool:
         is_loopback
         and request.url.hostname in LOCAL_HOSTS
         and origin in (None, own_origin)
-        and is_local_llm(settings)
+        and settings.is_local_llm
     )
 
 
@@ -132,5 +135,5 @@ async def create_posts(
         article,
         body.variants,
         max_attempts=settings.llm_max_attempts,
-        temperature=settings.llm_temperature,
+        temperature=settings.llm_temperature if settings.is_local_llm else None,
     )

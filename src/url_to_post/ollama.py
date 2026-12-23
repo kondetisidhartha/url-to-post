@@ -13,21 +13,17 @@ from .config import Settings
 from .errors import LLMUnavailableError
 from .schemas import LLMStatus
 
-LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
 START_TIMEOUT_SECONDS = 40
 STOP_TIMEOUT_SECONDS = 10
 
 
-def is_local_llm(settings: Settings) -> bool:
-    return urlsplit(settings.llm_base_url).hostname in LOCAL_HOSTS
-
-
 async def get_status(settings: Settings, can_control: bool) -> LLMStatus:
     status = LLMStatus(
-        model=settings.llm_model, local=is_local_llm(settings), running=True, model_ready=True
+        model=settings.llm_model, local=settings.is_local_llm, running=True, model_ready=True
     )
     if not status.local:
-        return status  # Hosted providers are always on; a bad key is reported when generating.
+        # Hosted providers are always on, and a wrong key is reported when generating.
+        return status.model_copy(update={"key_missing": settings.is_key_missing})
     try:
         async with httpx.AsyncClient(timeout=3, trust_env=False) as client:
             response = await client.get(f"{settings.llm_base_url.rstrip('/')}/models")
