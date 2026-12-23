@@ -7,13 +7,13 @@ Each post is shown with the sentence from the article it is based on.
 
 ## Setup
 
-You need [uv](https://docs.astral.sh/uv/) and [Ollama](https://ollama.com). No account or API key
-is needed.
+It runs on your computer. No account or API key is needed.
 
-1. Install Ollama. On a Mac with Homebrew:
+1. Install [Ollama](https://ollama.com) and [uv](https://docs.astral.sh/uv/). On a Mac with
+   Homebrew:
 
    ```bash
-   brew install ollama
+   brew install ollama uv
    ```
 
 2. Start it:
@@ -28,15 +28,21 @@ is needed.
    ollama pull llama3.2:3b
    ```
 
-4. From this project's folder, start the app:
+4. Get the code:
 
    ```bash
-   uv run uvicorn url_to_post.main:app
+   git clone https://github.com/kondetisidhartha/url-to-post.git
    ```
 
-5. Open <http://localhost:8000>, paste an article URL and click **Generate**.
+5. Start the app:
 
-After the first setup you only need steps 4 and 5, because the page has a button to start and stop
+   ```bash
+   cd url-to-post && uv run uvicorn url_to_post.main:app
+   ```
+
+6. Open <http://localhost:8000>, paste an article URL and click **Generate**.
+
+After the first setup you only need steps 5 and 6, because the page has a button to start and stop
 Ollama.
 
 ## How it works

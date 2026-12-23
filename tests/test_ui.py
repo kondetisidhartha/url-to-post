@@ -1,7 +1,9 @@
 """The web page, and the rules for who may start or stop Ollama."""
 
+import json
 import signal
 import subprocess
+from pathlib import Path
 
 import httpx
 import pytest
@@ -68,6 +70,14 @@ def test_serves_page_and_its_files(client):
     assert "default-src 'self'" in page.headers["content-security-policy"]
     for name in ("app.js", "style.css", "icon.svg"):
         assert client().get(f"/static/{name}").status_code == 200
+
+
+def test_public_site_serves_the_same_files_and_policy(client):
+    """Vercel hosts only the page, so its settings must match what the app does."""
+    config = json.loads((Path(__file__).parent.parent / "vercel.json").read_text())
+    assert (Path(__file__).parent.parent / config["outputDirectory"]) == main.STATIC_DIR
+    headers = {item["key"]: item["value"] for item in config["headers"][0]["headers"]}
+    assert headers.items() >= main.PAGE_HEADERS.items()
 
 
 @pytest.mark.parametrize("action", ["start", "stop"])

@@ -4,18 +4,33 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>URL to Post</title>
+    <meta name="description" content="Turn an article into posts for X with an LLM on your own computer. Each post is backed by a quote from the source." />
     <link rel="icon" href="/static/icon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="/static/style.css" />
     <script src="/static/app.js" defer></script>
   </head>
   <body>
+    <nav aria-label="Main">
+      <a class="brand" href="/"><img src="/static/icon.svg" alt="" width="24" height="24" />URL to Post</a>
+      <button id="open-guide" type="button" class="secondary">How to run</button>
+      <a href="https://github.com/kondetisidhartha/url-to-post" target="_blank" rel="noopener">GitHub</a>
+    </nav>
+
     <main>
       <header>
-        <h1>URL to Post</h1>
-        <p>Turn an article into posts for X, each backed by a quote from the source.</p>
+        <h1>Turn an article into posts for X</h1>
+        <p>Each post is backed by a quote from the source.</p>
       </header>
 
-      <section class="llm" aria-label="Language model">
+      <section id="public" hidden>
+        <p>
+          This app writes posts with an LLM on your own computer, so this page can only show an
+          example. Setup takes a few commands.
+        </p>
+        <button id="public-guide" type="button">See how to run it</button>
+      </section>
+
+      <section id="llm" class="llm" aria-label="Language model">
         <span id="llm-dot" class="dot" aria-hidden="true"></span>
         <p id="llm-text" role="status">Checking the model…</p>
         <button id="power" type="button" class="secondary" hidden>Start Ollama</button>
@@ -39,11 +54,51 @@
       <p id="message" role="alert" hidden></p>
       <p id="progress" role="status" hidden></p>
       <section id="results" aria-label="Generated posts" hidden>
+        <p id="example-label" hidden>Example result</p>
         <h2 id="source"></h2>
         <div id="posts"></div>
         <p id="details"></p>
       </section>
     </main>
+
+    <dialog id="guide" aria-labelledby="guide-title">
+      <div class="guide-head">
+        <h2 id="guide-title">Run it on your computer</h2>
+        <button id="close-guide" type="button" class="secondary">Close</button>
+      </div>
+      <p>It's free, and no account or API key is needed. Tested on a Mac with 8 GB of memory.</p>
+      <ol>
+        <li>
+          <h3>Install Ollama and uv</h3>
+          <p>
+            With <a href="https://brew.sh" target="_blank" rel="noopener">Homebrew</a>, or from
+            <a href="https://ollama.com/download" target="_blank" rel="noopener">ollama.com</a> and
+            <a href="https://docs.astral.sh/uv/" target="_blank" rel="noopener">docs.astral.sh/uv</a>.
+          </p>
+          <div class="command"><pre><code>brew install ollama uv</code></pre><button type="button" class="secondary">Copy</button></div>
+        </li>
+        <li>
+          <h3>Start Ollama</h3>
+          <p>Keep this terminal open, and use a second one for the next steps.</p>
+          <div class="command"><pre><code>ollama serve</code></pre><button type="button" class="secondary">Copy</button></div>
+        </li>
+        <li>
+          <h3>Download the model</h3>
+          <p>About 2 GB, only needed once.</p>
+          <div class="command"><pre><code>ollama pull llama3.2:3b</code></pre><button type="button" class="secondary">Copy</button></div>
+        </li>
+        <li>
+          <h3>Get the code</h3>
+          <div class="command"><pre><code>git clone https://github.com/kondetisidhartha/url-to-post.git</code></pre><button type="button" class="secondary">Copy</button></div>
+        </li>
+        <li>
+          <h3>Start the app</h3>
+          <div class="command"><pre><code>cd url-to-post &amp;&amp; uv run uvicorn url_to_post.main:app</code></pre><button type="button" class="secondary">Copy</button></div>
+          <p>Open <code>http://localhost:8000</code> and paste an article URL.</p>
+        </li>
+      </ol>
+      <p>Next time you only need the last step. The page has a button to start and stop Ollama.</p>
+    </dialog>
 
     <template id="post-template">
       <article>

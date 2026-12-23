@@ -9,6 +9,28 @@ const show = (element, text) => {
 let ready = false;
 let busy = false;
 let switching = false;
+let isPublic = false;
+
+// A real answer from llama3.2:3b, shown where the page is hosted without the Python app.
+const EXAMPLE = {
+  source_title: "How to Do Great Work, by Paul Graham",
+  model: "llama3.2:3b",
+  attempts: 1,
+  posts: [
+    {
+      text: "Curiosity, delight, and the desire to do something impressive are the three most powerful motives for doing great work.",
+      length: 119,
+      source_quote:
+        "The three most powerful motives are curiosity, delight, and the desire to do something impressive.",
+    },
+    {
+      text: "Educational systems often pretend it's easy to choose a field, but they expect you to commit to it long before you know what it's really like.",
+      length: 142,
+      source_quote:
+        "The educational systems in most countries pretend it's easy. They expect you to commit to a field long before you could know what it's really like.",
+    },
+  ],
+};
 
 async function request(path, options) {
   let response;
@@ -21,7 +43,11 @@ async function request(path, options) {
   if (response.ok) return data;
   // FastAPI returns a list for invalid input, and our own errors return a sentence.
   const detail = typeof data.detail === "string" ? data.detail : "That is not a valid URL.";
-  throw new Error(response.status >= 500 && !data.detail ? "Something went wrong." : detail);
+  const error = new Error(
+    response.status >= 500 && !data.detail ? "Something went wrong." : detail,
+  );
+  error.status = response.status;
+  throw error;
 }
 
 function showStatus(status) {
@@ -43,12 +69,27 @@ async function checkStatus() {
   try {
     showStatus(await request("/api/llm"));
   } catch (error) {
+    // No API at this address means only the page is hosted, for example on Vercel.
+    if (error.status === 404) return showPublicPage();
     ready = false;
     $("generate").disabled = true;
     $("power").hidden = true;
     $("llm-dot").className = "dot off";
     $("llm-text").textContent = error.message;
   }
+}
+
+function showPublicPage() {
+  isPublic = true;
+  $("llm").hidden = true;
+  $("form").hidden = true;
+  $("public").hidden = false;
+  $("example-label").hidden = false;
+  showResults(EXAMPLE, 2, 18);
+}
+
+function openGuide() {
+  if (!$("guide").open) $("guide").showModal();
 }
 
 async function togglePower() {
@@ -142,6 +183,17 @@ async function generate(event) {
 
 $("form").addEventListener("submit", generate);
 $("power").addEventListener("click", togglePower);
+$("open-guide").addEventListener("click", openGuide);
+$("public-guide").addEventListener("click", openGuide);
+$("close-guide").addEventListener("click", () => $("guide").close());
+// A click outside the dialog's content lands on the dialog element itself.
+$("guide").addEventListener("click", (event) => event.target === $("guide") && $("guide").close());
+for (const command of document.querySelectorAll(".command")) {
+  const button = command.querySelector("button");
+  button.addEventListener("click", () => copy(button, command.querySelector("code").textContent));
+}
+// Lets people share a direct link to the instructions.
+if (location.hash === "#run") openGuide();
 // Notice when Ollama is started or stopped somewhere else.
-window.addEventListener("focus", () => busy || switching || checkStatus());
+window.addEventListener("focus", () => busy || switching || isPublic || checkStatus());
 checkStatus();
