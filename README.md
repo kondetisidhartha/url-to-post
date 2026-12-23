@@ -80,6 +80,15 @@ The key is billed to you, and article text is sent to the provider. Git ignores 
 share or commit it. Delete `.env` to go back to Ollama. Other providers with an OpenAI-compatible
 API work too: change the address and model.
 
+## Invoices
+
+The **Invoices** tab reads PDF invoices and returns the vendor, customer, date, subtotal, tax and
+total as structured data. Try it with the sample files in `samples/invoices`.
+
+Values are checked against the PDF, and subtotal + tax must equal the total. Anything that fails is
+marked so you can check it. Results are saved in `invoices.db` on your computer. With an API key,
+the invoice text is sent to the provider. Scanned PDFs without text are not supported.
+
 ## How it works
 
 1. Downloads the page and extracts the article text.

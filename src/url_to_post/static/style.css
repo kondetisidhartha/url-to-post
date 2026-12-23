@@ -143,3 +143,38 @@ code { font: 0.88rem/1.6 ui-monospace, monospace; }
 details { border-top: 1px solid var(--line); padding-top: 0.9rem; }
 summary { font-weight: 600; cursor: pointer; }
 details p { margin: 0.6rem 0; }
+
+.tabs { display: flex; gap: 1.5rem; margin-bottom: 1.75rem; border-bottom: 1px solid var(--line); }
+.tabs a {
+  margin-bottom: -1px;
+  padding: 0.5rem 0;
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
+  font-weight: 600;
+  text-decoration: none;
+}
+.tabs a[aria-current] { border-color: var(--accent); color: var(--text); }
+
+#invoice-progress { margin: 1.25rem 0 0; color: var(--muted); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+#invoice-errors { margin: 1.25rem 0 0; padding-left: 1.2rem; color: var(--bad); overflow-wrap: anywhere; }
+#invoices-heading { margin-top: 2.25rem; }
+#invoices-empty, .file { color: var(--muted); }
+#invoices h3 { margin: 0; font-size: 1.08rem; overflow-wrap: anywhere; }
+.file { margin: 0 0 0.9rem; font-size: 0.87rem; overflow-wrap: anywhere; }
+dl { display: grid; grid-template-columns: 9.5rem 1fr; gap: 0.4rem 1rem; margin: 0; font-size: 0.94rem; }
+dt { color: var(--muted); }
+dd { margin: 0; white-space: pre-line; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.missing { color: var(--muted); }
+.check { display: block; color: var(--warn); font-size: 0.87rem; }
+
+#upload { width: min(28rem, calc(100vw - 2rem)); }
+#upload form { margin: 1.4rem; }
+#upload p { margin: 0 0 1.2rem; color: var(--muted); font-size: 0.9rem; }
+input[type="file"] { height: auto; padding: 0.7rem; }
+input[type="file"]::file-selector-button { font: inherit; margin-right: 0.8rem; }
+.dialog-actions { display: flex; align-items: center; justify-content: flex-end; gap: 0.65rem; }
+.dialog-actions button { min-height: 2.5rem; }
+@media (max-width: 30rem) {
+  dl { grid-template-columns: 1fr; gap: 0; }
+  dd { margin-bottom: 0.6rem; }
+}

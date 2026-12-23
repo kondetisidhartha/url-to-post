@@ -22,6 +22,11 @@ def _numbers(text: str) -> set[str]:
     return {number.replace(",", "") for number in NUMBER_PATTERN.findall(text)}
 
 
+def contains_words(value: str, text: str) -> bool:
+    """True when the text has the same words in the same order."""
+    return f" {_words(value)} " in f" {_words(text)} "
+
+
 def is_quote_in_article(quote: str, article: str) -> bool:
     words = _words(quote)
     return len(words.split()) >= MIN_QUOTE_WORDS and f" {words} " in f" {_words(article)} "
