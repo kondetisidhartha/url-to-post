@@ -6,8 +6,8 @@
     <title>URL to Post</title>
     <meta name="description" content="Turn an article into posts for X with a free local LLM or your own API key. Each post is backed by a quote from the source." />
     <link rel="icon" href="/static/icon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="/static/style.css" />
-    <script src="/static/app.js" defer></script>
+    <link rel="stylesheet" href="/static/css/style.css" />
+    <script src="/static/js/main.js" type="module"></script>
   </head>
   <body>
     <nav aria-label="Main">
@@ -40,6 +40,7 @@
         <p id="llm-text" role="status">Checking the model…</p>
         <button id="power" type="button" class="secondary" hidden>Start Ollama</button>
       </section>
+      <p id="llm-message" class="error" role="alert" hidden></p>
 
       <div id="posts-panel">
       <form id="form" novalidate>
@@ -53,7 +54,7 @@
             <option selected>2</option>
             <option>3</option>
           </select>
-          <button id="generate" type="submit">Generate</button>
+          <button id="generate" class="needs-llm" type="submit">Generate</button>
         </div>
       </form>
 
@@ -68,7 +69,7 @@
       </div>
 
       <div id="invoices-panel" hidden>
-        <button id="open-upload" type="button">Upload invoices</button>
+        <button id="open-upload" class="needs-llm" type="button">Upload invoices</button>
         <p id="invoice-progress" role="status" hidden></p>
         <ul id="invoice-errors" role="alert" hidden></ul>
         <h2 id="invoices-heading">Saved invoices</h2>

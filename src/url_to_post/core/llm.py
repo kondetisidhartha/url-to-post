@@ -1,9 +1,30 @@
-"""One place for calls to the LLM, used by both posts and invoices."""
+"""One place for connecting to the LLM and asking it questions."""
+
+from collections.abc import AsyncIterator
+from typing import Annotated
 
 import openai
+from fastapi import Depends
 from openai import AsyncOpenAI
 
+from .config import SettingsDep
 from .errors import LLMUnavailableError
+
+
+async def get_llm_client(settings: SettingsDep) -> AsyncIterator[AsyncOpenAI]:
+    if settings.is_key_missing:
+        raise LLMUnavailableError("Add your LLM_API_KEY to the .env file, then restart the app.")
+    async with AsyncOpenAI(
+        base_url=settings.llm_base_url,
+        # The library requires a value, even though Ollama ignores it.
+        api_key=settings.llm_api_key.get_secret_value().strip() or "not-needed",
+        timeout=settings.llm_timeout_seconds,
+        max_retries=1,
+    ) as client:
+        yield client
+
+
+LLMClientDep = Annotated[AsyncOpenAI, Depends(get_llm_client)]
 
 
 async def ask_for_json(

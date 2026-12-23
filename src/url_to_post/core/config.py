@@ -1,8 +1,10 @@
 """Settings, read from environment variables or a local .env file."""
 
 from functools import lru_cache
+from typing import Annotated
 from urllib.parse import urlsplit
 
+from fastapi import Depends
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -47,3 +49,6 @@ class Settings(BaseSettings):
 @lru_cache
 def get_settings() -> Settings:
     return Settings()
+
+
+SettingsDep = Annotated[Settings, Depends(get_settings)]

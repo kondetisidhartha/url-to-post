@@ -9,9 +9,10 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from url_to_post import main, ollama
-from url_to_post.config import Settings, get_settings
-from url_to_post.schemas import LLMStatus
+from url_to_post import main
+from url_to_post.core.config import Settings, get_settings
+from url_to_post.ollama_server import server as ollama
+from url_to_post.ollama_server.schemas import LLMStatus
 
 LOCAL = "http://localhost:8000"
 
@@ -68,14 +69,14 @@ def test_serves_page_and_its_files(client):
     page = client().get("/")
     assert "URL to Post" in page.text
     assert "default-src 'self'" in page.headers["content-security-policy"]
-    for name in ("app.js", "style.css", "icon.svg"):
+    for name in ("js/main.js", "js/invoices.js", "css/style.css", "icon.svg"):
         assert client().get(f"/static/{name}").status_code == 200
 
 
 def test_public_site_serves_the_same_files_and_policy(client):
     """Vercel hosts only the page, so its settings must match what the app does."""
-    config = json.loads((Path(__file__).parent.parent / "vercel.json").read_text())
-    assert (Path(__file__).parent.parent / config["outputDirectory"]) == main.STATIC_DIR
+    config = json.loads((Path(__file__).parents[2] / "vercel.json").read_text())
+    assert (Path(__file__).parents[2] / config["outputDirectory"]) == main.STATIC_DIR
     headers = {item["key"]: item["value"] for item in config["headers"][0]["headers"]}
     assert headers.items() >= main.PAGE_HEADERS.items()
 

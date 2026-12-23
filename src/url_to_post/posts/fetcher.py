@@ -12,7 +12,7 @@ import socket
 
 import httpx
 
-from .errors import FetchError, InvalidUrlError
+from ..core.errors import FetchError, InvalidUrlError
 
 MAX_REDIRECTS = 5
 HTML_TYPES = ("text/html", "application/xhtml+xml")

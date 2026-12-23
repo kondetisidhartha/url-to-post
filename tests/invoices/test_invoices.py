@@ -10,11 +10,13 @@ from fastapi.testclient import TestClient
 from openai import AsyncOpenAI
 
 from url_to_post import main
-from url_to_post.config import Settings, get_settings
-from url_to_post.errors import InvalidFileError
-from url_to_post.invoices import find_amounts, read_pdf_text, simplify_money
+from url_to_post.core.config import Settings, get_settings
+from url_to_post.core.errors import InvalidFileError
+from url_to_post.core.llm import get_llm_client
+from url_to_post.invoices.amounts import find_amounts, simplify_money
+from url_to_post.invoices.pdf import read_pdf_text
 
-SAMPLES = Path(__file__).parent.parent / "samples" / "invoices"
+SAMPLES = Path(__file__).parents[2] / "samples" / "invoices"
 US = (SAMPLES / "01-office-supplies-us.pdf").read_bytes()
 US_ANSWER = {
     "vendor": {
@@ -51,7 +53,7 @@ def client(tmp_path):
 
         values = Settings(_env_file=None, invoice_db_path=str(tmp_path / "test.db"), **settings)
         main.app.dependency_overrides[get_settings] = lambda: values
-        main.app.dependency_overrides[main.get_llm_client] = lambda: AsyncOpenAI(
+        main.app.dependency_overrides[get_llm_client] = lambda: AsyncOpenAI(
             base_url="http://llm.test/v1",
             api_key="test",
             http_client=httpx.AsyncClient(transport=httpx.MockTransport(llm)),

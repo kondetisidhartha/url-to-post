@@ -78,7 +78,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 #generate { margin-left: auto; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-#message { margin: 1.25rem 0 0; color: var(--bad); overflow-wrap: anywhere; }
+#message, #llm-message { margin: 1.25rem 0 0; color: var(--bad); overflow-wrap: anywhere; }
 #progress { margin: 1.25rem 0 0; color: var(--muted); font-variant-numeric: tabular-nums; }
 #results { margin-top: 2.25rem; }
 

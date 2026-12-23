@@ -8,7 +8,9 @@ from fastapi.testclient import TestClient
 from openai import AsyncOpenAI
 
 from url_to_post import main
-from url_to_post.config import Settings, get_settings
+from url_to_post.core.config import Settings, get_settings
+from url_to_post.core.llm import get_llm_client
+from url_to_post.posts import router
 
 # Paragraphs must differ, because trafilatura drops duplicated text.
 PARAGRAPHS = "".join(
@@ -68,9 +70,9 @@ def call(monkeypatch):
         async def fake_fetch(url, **kwargs):
             return html
 
-        monkeypatch.setattr(main, "fetch_html", fake_fetch)
+        monkeypatch.setattr(router, "fetch_html", fake_fetch)
         main.app.dependency_overrides[get_settings] = lambda: Settings(_env_file=None)
-        main.app.dependency_overrides[main.get_llm_client] = lambda: AsyncOpenAI(
+        main.app.dependency_overrides[get_llm_client] = lambda: AsyncOpenAI(
             base_url="http://llm.test/v1",
             api_key="test",
             max_retries=0,

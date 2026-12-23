@@ -1,6 +1,6 @@
 import pytest
 
-from url_to_post.grounding import is_quote_in_article, unsupported_numbers
+from url_to_post.posts.grounding import is_quote_in_article, unsupported_numbers
 
 ARTICLE = "It’s fast.  Prices fell by 90% in 2024, and most teams\nnow use smaller models."
 

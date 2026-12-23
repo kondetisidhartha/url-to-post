@@ -109,6 +109,20 @@ curl http://localhost:8000/api/posts \
 
 All endpoints are documented at <http://localhost:8000/docs>.
 
+## Folder structure
+
+```
+src/url_to_post/
+  main.py          Puts the app together
+  core/            Shared: settings, errors, LLM access, access rules
+  ollama_server/   LLM status, and starting or stopping Ollama
+  posts/           Posts tab: download, extract, generate, check
+  invoices/        Invoices tab: read PDF, extract, check, save
+  static/          Web page, with one JavaScript file per tab
+samples/           Files to try the app with
+tests/             Same folders as the code
+```
+
 ## Tests
 
 ```bash

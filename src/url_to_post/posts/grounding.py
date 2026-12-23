@@ -5,36 +5,26 @@ reading of the quote, so the quote is also returned for a person to check.
 """
 
 import re
-import unicodedata
+
+from ..core.text import contains_words, normalize_words
 
 MIN_QUOTE_WORDS = 5
-WORD_PATTERN = re.compile(r"\w+")
 FIRST_PERSON_PATTERN = re.compile(r"\bI\b|\b[Mm]y\b")
 NUMBER_PATTERN = re.compile(r"\d+(?:[.,]\d+)*")
-
-
-def _words(text: str) -> str:
-    """Reduce text to lowercase words, so punctuation and spacing do not matter."""
-    return " ".join(WORD_PATTERN.findall(unicodedata.normalize("NFKC", text).casefold()))
 
 
 def _numbers(text: str) -> set[str]:
     return {number.replace(",", "") for number in NUMBER_PATTERN.findall(text)}
 
 
-def contains_words(value: str, text: str) -> bool:
-    """True when the text has the same words in the same order."""
-    return f" {_words(value)} " in f" {_words(text)} "
-
-
 def is_quote_in_article(quote: str, article: str) -> bool:
-    words = _words(quote)
-    return len(words.split()) >= MIN_QUOTE_WORDS and f" {words} " in f" {_words(article)} "
+    is_long_enough = len(normalize_words(quote).split()) >= MIN_QUOTE_WORDS
+    return is_long_enough and contains_words(quote, article)
 
 
 def is_copy(post: str, article: str) -> bool:
     """True when the post is only a piece of the article, not a rewrite of it."""
-    return f" {_words(post)} " in f" {_words(article)} "
+    return contains_words(post, article)
 
 
 def speaks_as_author(post: str) -> bool:

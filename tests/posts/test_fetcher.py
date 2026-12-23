@@ -1,8 +1,8 @@
 import httpx
 import pytest
 
-from url_to_post import fetcher
-from url_to_post.errors import FetchError, InvalidUrlError
+from url_to_post.core.errors import FetchError, InvalidUrlError
+from url_to_post.posts import fetcher
 
 PUBLIC_IP = "93.184.215.14"
 
