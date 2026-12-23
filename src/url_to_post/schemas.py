@@ -40,3 +40,11 @@ class PostResponse(BaseModel):
     model: str
     attempts: int
     usage: Usage
+
+
+class LLMStatus(BaseModel):
+    model: str
+    local: bool = Field(description="True when the LLM runs on this computer")
+    running: bool
+    model_ready: bool = Field(description="False when the model still has to be downloaded")
+    can_start: bool = Field(default=False, description="True when this page may start Ollama")

@@ -1,0 +1,137 @@
+const $ = (id) => document.getElementById(id);
+
+// Page and article text is always set with textContent, never as HTML, because it is untrusted.
+const show = (element, text) => {
+  element.textContent = text;
+  element.hidden = !text;
+};
+
+let ready = false;
+let busy = false;
+
+async function request(path, options) {
+  let response;
+  try {
+    response = await fetch(path, options);
+  } catch {
+    throw new Error("Cannot reach the app. Check that it is still running.");
+  }
+  const data = await response.json().catch(() => ({}));
+  if (response.ok) return data;
+  // FastAPI returns a list for invalid input, and our own errors return a sentence.
+  const detail = typeof data.detail === "string" ? data.detail : "That is not a valid URL.";
+  throw new Error(response.status >= 500 && !data.detail ? "Something went wrong." : detail);
+}
+
+function showStatus(status) {
+  ready = status.running && status.model_ready;
+  $("llm-dot").className = `dot ${ready ? "ready" : "off"}`;
+  $("start").hidden = !status.can_start;
+  $("generate").disabled = busy || !ready;
+  if (ready) $("llm-text").textContent = `${status.model} is ready`;
+  else if (status.running) {
+    $("llm-text").textContent = `Model missing. Run: ollama pull ${status.model}`;
+  } else $("llm-text").textContent = "Ollama is not running";
+}
+
+async function checkStatus() {
+  try {
+    showStatus(await request("/api/llm"));
+  } catch (error) {
+    ready = false;
+    $("generate").disabled = true;
+    $("start").hidden = true;
+    $("llm-dot").className = "dot off";
+    $("llm-text").textContent = error.message;
+  }
+}
+
+async function startOllama() {
+  $("start").disabled = true;
+  $("llm-text").textContent = "Starting Ollama…";
+  show($("message"), "");
+  try {
+    showStatus(await request("/api/llm/start", { method: "POST" }));
+  } catch (error) {
+    show($("message"), error.message);
+    await checkStatus();
+  } finally {
+    $("start").disabled = false;
+  }
+}
+
+async function copy(button, text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    button.textContent = "Copied";
+  } catch {
+    button.textContent = "Copy failed";
+  }
+  setTimeout(() => (button.textContent = "Copy"), 1500);
+}
+
+function showResults(result, requested, seconds) {
+  $("source").textContent = result.source_title || "Generated posts";
+  $("posts").replaceChildren(
+    ...result.posts.map((post) => {
+      const card = $("post-template").content.cloneNode(true);
+      card.querySelector(".text").textContent = post.text;
+      card.querySelector("blockquote").textContent = post.source_quote;
+      card.querySelector(".count").textContent = `${post.length} / 280`;
+      const button = card.querySelector("button");
+      button.addEventListener("click", () => copy(button, post.text));
+      return card;
+    }),
+  );
+  const missing =
+    result.posts.length < requested
+      ? `Only ${result.posts.length} of ${requested} posts passed the checks. `
+      : "";
+  const attempts = result.attempts === 1 ? "1 attempt" : `${result.attempts} attempts`;
+  $("details").textContent = `${missing}${result.model}, ${attempts}, ${seconds} seconds`;
+  $("results").hidden = false;
+}
+
+async function generate(event) {
+  event.preventDefault();
+  if (busy || !ready) return;
+  let url = $("url").value.trim();
+  if (!url) {
+    show($("message"), "Enter an article URL.");
+    $("url").focus();
+    return;
+  }
+  if (!/^[a-z][a-z\d+.-]*:\/\//i.test(url)) url = `https://${url}`;
+
+  const variants = Number($("variants").value);
+  const started = Date.now();
+  const elapsed = () => Math.round((Date.now() - started) / 1000);
+  const tick = () => show($("progress"), `Reading the article and writing posts… ${elapsed()}s`);
+  busy = true;
+  $("generate").disabled = true;
+  $("results").hidden = true;
+  show($("message"), "");
+  tick();
+  const timer = setInterval(tick, 1000);
+  try {
+    const result = await request("/api/posts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url, variants }),
+    });
+    showResults(result, variants, elapsed());
+  } catch (error) {
+    show($("message"), error.message);
+  } finally {
+    clearInterval(timer);
+    show($("progress"), "");
+    busy = false;
+    await checkStatus();
+  }
+}
+
+$("form").addEventListener("submit", generate);
+$("start").addEventListener("click", startOllama);
+// Notice when Ollama is started or stopped somewhere else.
+window.addEventListener("focus", () => busy || checkStatus());
+checkStatus();

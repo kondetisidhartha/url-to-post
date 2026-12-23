@@ -1,19 +1,42 @@
 import asyncio
+import ipaddress
 from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from openai import AsyncOpenAI
 
 from .config import Settings, get_settings
-from .errors import AppError
+from .errors import AppError, LLMUnavailableError, NotAllowedError
 from .extractor import extract_article
 from .fetcher import fetch_html
 from .generator import generate_posts
-from .schemas import PostRequest, PostResponse
+from .ollama import LOCAL_HOSTS, OllamaServer, get_status, is_local_llm
+from .schemas import LLMStatus, PostRequest, PostResponse
 
-app = FastAPI(title="URL to Post", description="Turn any article URL into X posts.")
+STATIC_DIR = Path(__file__).parent / "static"
+PAGE_HEADERS = {
+    "Content-Security-Policy": "default-src 'self'; frame-ancestors 'none'; base-uri 'none'",
+    "Referrer-Policy": "no-referrer",
+}
+
+ollama = OllamaServer()
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    yield
+    await asyncio.to_thread(ollama.stop)
+
+
+app = FastAPI(
+    title="URL to Post", description="Turn any article URL into X posts.", lifespan=lifespan
+)
+app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 
@@ -31,6 +54,46 @@ async def get_llm_client(settings: SettingsDep) -> AsyncIterator[AsyncOpenAI]:
 @app.exception_handler(AppError)
 async def handle_app_error(_: Request, exc: AppError) -> JSONResponse:
     return JSONResponse(status_code=exc.status_code, content={"detail": str(exc)})
+
+
+def may_start_ollama(request: Request, settings: Settings) -> bool:
+    """Only this computer's own page may start a program here.
+
+    The client address stops other machines, the host name stops public deployments behind a
+    proxy, and the origin stops other websites open in the same browser.
+    """
+    try:
+        is_loopback = ipaddress.ip_address(request.client.host).is_loopback
+    except (AttributeError, ValueError):
+        return False
+    origin = request.headers.get("origin")
+    own_origin = f"{request.url.scheme}://{request.url.netloc}"
+    return (
+        is_loopback
+        and request.url.hostname in LOCAL_HOSTS
+        and origin in (None, own_origin)
+        and is_local_llm(settings)
+    )
+
+
+@app.get("/", include_in_schema=False)
+async def page() -> FileResponse:
+    return FileResponse(STATIC_DIR / "index.html", headers=PAGE_HEADERS)
+
+
+@app.get("/api/llm")
+async def llm_status(request: Request, settings: SettingsDep) -> LLMStatus:
+    return await get_status(settings, can_start=may_start_ollama(request, settings))
+
+
+@app.post("/api/llm/start")
+async def start_llm(request: Request, settings: SettingsDep) -> LLMStatus:
+    if not may_start_ollama(request, settings):
+        raise NotAllowedError("Ollama can only be started from the computer it runs on.")
+    try:
+        return await ollama.start(settings)
+    except TimeoutError as exc:
+        raise LLMUnavailableError("Ollama did not start in time. Run: ollama serve") from exc
 
 
 @app.get("/health")
