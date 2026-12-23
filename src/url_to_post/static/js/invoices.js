@@ -1,7 +1,9 @@
-// Invoices tab.
+// Both invoice tabs. They share this code and differ in the method they send to the app.
 
 import { $, request, show } from "./dom.js";
 import { checkStatus, isBlocked, state, updateButtons } from "./status.js";
+
+let method = "json-schema";
 
 function money(amount, currency) {
   if (amount === null) return null;
@@ -48,9 +50,22 @@ export function showInvoices(saved) {
   );
 }
 
-export async function loadInvoices() {
+export function selectMethod(name) {
+  if (state.isPublic) return; // The public page always shows its example.
+  if (name !== method) {
+    method = name;
+    $("invoices").replaceChildren();
+    if (!state.busy) showInvoiceErrors([]);
+  }
+  loadInvoices();
+}
+
+async function loadInvoices() {
+  const requested = method;
   try {
-    showInvoices(await request("/api/invoices"));
+    const saved = await request(`/api/invoices/${requested}`);
+    // The user may have changed tabs while this was loading.
+    if (requested === method) showInvoices(saved);
   } catch (error) {
     if (error.status !== 404) showInvoiceErrors([error.message]);
   }
@@ -73,6 +88,7 @@ async function uploadInvoices() {
   const files = [...$("files").files];
   if (isBlocked() || !files.length) return;
   const errors = [];
+  const uploadMethod = method; // Stays the same if the user changes tabs meanwhile.
   state.busy = true;
   updateButtons();
   showInvoiceErrors(errors);
@@ -91,7 +107,7 @@ async function uploadInvoices() {
     try {
       const body = new FormData();
       body.append("file", file);
-      await request("/api/invoices", { method: "POST", body });
+      await request(`/api/invoices/${uploadMethod}`, { method: "POST", body });
       await loadInvoices();
     } catch (error) {
       errors.push(`${file.name}: ${error.message}`);

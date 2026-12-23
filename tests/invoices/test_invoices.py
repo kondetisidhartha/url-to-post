@@ -12,9 +12,11 @@ from openai import AsyncOpenAI
 from url_to_post import main
 from url_to_post.core.config import Settings, get_settings
 from url_to_post.core.errors import InvalidFileError
-from url_to_post.core.llm import get_llm_client
+from url_to_post.core.llm import get_llm_client, get_llm_http_client
 from url_to_post.invoices.amounts import find_amounts, simplify_money
 from url_to_post.invoices.pdf import read_pdf_text
+from url_to_post.invoices.schemas import Invoice
+from url_to_post.invoices.with_json_schema import INVOICE_SCHEMA
 
 SAMPLES = Path(__file__).parents[2] / "samples" / "invoices"
 US = (SAMPLES / "01-office-supplies-us.pdf").read_bytes()
@@ -38,34 +40,75 @@ US_ANSWER = {
 }
 
 
-@pytest.fixture
-def client(tmp_path):
-    """The app with a temporary database and an LLM that gives each answer in turn."""
+@pytest.fixture(params=["json-schema", "pydantic"])
+def client(request, tmp_path):
+    """The app with a temporary database and an LLM that gives each answer in turn.
+
+    Every test that uses it runs twice, because both tabs must behave the same.
+    """
 
     def build(*answers, address="127.0.0.1", **settings):
         remaining = list(answers)
 
-        def llm(_):
+        def llm(call):
+            assert call.url.path == "/v1/responses"
+            sent = json.loads(call.content)["text"]["format"]
+            assert (sent["type"], sent["strict"]) == ("json_schema", True)
             answer = remaining.pop(0)
-            content = answer if isinstance(answer, str) else json.dumps(answer)
-            message = {"role": "assistant", "content": content}
-            return httpx.Response(200, json={"choices": [{"index": 0, "message": message}]})
+            if isinstance(answer, httpx.Response):
+                return answer
+            return httpx.Response(200, json=llm_response(answer))
 
+        transport = httpx.MockTransport(llm)
         values = Settings(_env_file=None, invoice_db_path=str(tmp_path / "test.db"), **settings)
-        main.app.dependency_overrides[get_settings] = lambda: values
-        main.app.dependency_overrides[get_llm_client] = lambda: AsyncOpenAI(
-            base_url="http://llm.test/v1",
-            api_key="test",
-            http_client=httpx.AsyncClient(transport=httpx.MockTransport(llm)),
-        )
-        return TestClient(main.app, base_url="http://localhost:8000", client=(address, 5000))
+        main.app.dependency_overrides |= {
+            get_settings: lambda: values,
+            get_llm_client: lambda: AsyncOpenAI(
+                base_url="http://llm.test/v1",
+                api_key="test",
+                max_retries=0,
+                http_client=httpx.AsyncClient(transport=transport),
+            ),
+            get_llm_http_client: lambda: httpx.AsyncClient(
+                base_url="http://llm.test/v1", transport=transport
+            ),
+        }
+        app = TestClient(main.app, base_url="http://localhost:8000", client=(address, 5000))
+        app.path = f"/api/invoices/{request.param}"
+        return app
 
     yield build
     main.app.dependency_overrides.clear()
 
 
+def llm_response(answer):
+    """A Responses API answer. The reasoning item comes first, as with reasoning models."""
+    text = answer if isinstance(answer, str) else json.dumps(answer)
+    content = {"type": "output_text", "text": text, "annotations": []}
+    return {
+        "id": "resp_1",
+        "object": "response",
+        "created_at": 0,
+        "model": "fake",
+        "status": "completed",
+        "parallel_tool_calls": False,
+        "tool_choice": "auto",
+        "tools": [],
+        "output": [
+            {"id": "rs_1", "type": "reasoning", "summary": []},
+            {
+                "id": "msg_1",
+                "type": "message",
+                "role": "assistant",
+                "status": "completed",
+                "content": [content],
+            },
+        ],
+    }
+
+
 def upload(client, content=US, name="invoice.pdf", **options):
-    return client.post("/api/invoices", files={"file": (name, content)}, **options)
+    return client.post(client.path, files={"file": (name, content)}, **options)
 
 
 @pytest.mark.parametrize(
@@ -125,7 +168,7 @@ def test_extracts_saves_and_lists(client):
     assert data["invoice"] == US_ANSWER
     assert data["filename"] == "march.pdf"
     assert data["unverified"] == []
-    assert app.get("/api/invoices").json() == [data]
+    assert app.get(app.path).json() == [data]
 
 
 def test_flags_values_that_are_not_in_the_pdf(client):
@@ -174,7 +217,7 @@ def test_same_file_replaces_its_earlier_result(client):
     app = client(US_ANSWER | {"date": None}, US_ANSWER)
     upload(app)
     upload(app)
-    saved = app.get("/api/invoices").json()
+    saved = app.get(app.path).json()
     assert [item["invoice"]["date"] for item in saved] == ["March 14, 2026"]
 
 
@@ -194,7 +237,37 @@ def test_refuses_large_files(client):
 
 def test_invoices_are_private_to_this_computer(client):
     other = client(address="192.168.1.20")
-    assert other.get("/api/invoices").status_code == 403
+    assert other.get(other.path).status_code == 403
     assert upload(other).status_code == 403
     evil = {"origin": "https://evil.example"}
     assert upload(client(), headers=evil).status_code == 403
+
+
+@pytest.mark.parametrize(
+    ("status", "reason"), [(401, "API key"), (404, "not found"), (429, "limit"), (500, "HTTP 500")]
+)
+def test_explains_llm_errors(client, status, reason):
+    response = upload(client(httpx.Response(status, json={"error": {"message": "x"}})))
+    assert response.status_code == 503
+    assert reason in response.json()["detail"]
+
+
+def test_each_tab_keeps_its_own_results(client):
+    app = client(US_ANSWER)
+    upload(app)
+    saved = {
+        name: len(app.get(f"/api/invoices/{name}").json()) for name in ("json-schema", "pydantic")
+    }
+    assert saved == {"json-schema": 0, "pydantic": 0} | {app.path.rsplit("/")[-1]: 1}
+
+
+def test_unknown_method_is_refused(client):
+    assert client().get("/api/invoices/other").status_code == 422
+
+
+def test_hand_written_schema_matches_the_pydantic_model():
+    """Two descriptions of the same data can drift apart, so compare their fields."""
+    model = Invoice.model_json_schema()
+    assert list(INVOICE_SCHEMA["properties"]) == list(model["properties"])
+    party = model["$defs"]["Party"]["properties"]
+    assert list(INVOICE_SCHEMA["properties"]["vendor"]["properties"]) == list(party)

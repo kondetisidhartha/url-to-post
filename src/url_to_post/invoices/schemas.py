@@ -1,6 +1,15 @@
 """Invoice data, as the LLM must return it and as it is saved."""
 
+from enum import StrEnum
+
 from pydantic import BaseModel, ConfigDict, Field
+
+
+class Method(StrEnum):
+    """How the LLM is asked. Each method has its own tab and its own saved results."""
+
+    JSON_SCHEMA = "json-schema"
+    PYDANTIC = "pydantic"
 
 
 class Party(BaseModel):

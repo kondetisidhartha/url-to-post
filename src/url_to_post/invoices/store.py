@@ -6,16 +6,18 @@ import sqlite3
 from collections.abc import Iterator
 from contextlib import contextmanager
 
-from .schemas import Invoice, Party, SavedInvoice
+from .schemas import Invoice, Method, Party, SavedInvoice
 
 MAX_LISTED = 50
+# One table per tab, so the results can be compared. Names never come from user input.
+TABLES = {Method.JSON_SCHEMA: "invoices", Method.PYDANTIC: "invoices_pydantic"}
 COLUMNS = (
     "file_hash, filename, vendor_name, vendor_address, vendor_tax_id, customer_name, "
     "customer_address, customer_tax_id, invoice_number, date, currency, subtotal, tax, "
     "total_amount, unverified"
 )
 CREATE_TABLE = """
-CREATE TABLE IF NOT EXISTS invoices (
+CREATE TABLE IF NOT EXISTS {table} (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     file_hash TEXT NOT NULL UNIQUE,
     filename TEXT NOT NULL,
@@ -37,19 +39,25 @@ CREATE TABLE IF NOT EXISTS invoices (
 
 
 @contextmanager
-def _connect(path: str) -> Iterator[sqlite3.Connection]:
+def _connect(path: str, table: str) -> Iterator[sqlite3.Connection]:
     connection = sqlite3.connect(path)
     connection.row_factory = sqlite3.Row
     try:
         with connection:  # Commits, or rolls back on an error.
-            connection.execute(CREATE_TABLE)
+            connection.execute(CREATE_TABLE.format(table=table))
             yield connection
     finally:
         connection.close()
 
 
 def save_invoice(
-    path: str, *, filename: str, content: bytes, invoice: Invoice, unverified: list[str]
+    path: str,
+    method: Method,
+    *,
+    filename: str,
+    content: bytes,
+    invoice: Invoice,
+    unverified: list[str],
 ) -> SavedInvoice:
     """Uploading the same file again replaces its earlier result."""
     values = (
@@ -65,20 +73,22 @@ def save_invoice(
         invoice.total_amount,
         json.dumps(unverified),
     )
+    table = TABLES[method]
     marks = ", ".join("?" * len(values))
-    with _connect(path) as connection:
+    with _connect(path, table) as connection:
         cursor = connection.execute(
-            f"INSERT OR REPLACE INTO invoices ({COLUMNS}) VALUES ({marks})", values
+            f"INSERT OR REPLACE INTO {table} ({COLUMNS}) VALUES ({marks})", values
         )
     return SavedInvoice(
         id=cursor.lastrowid, filename=filename, invoice=invoice, unverified=unverified
     )
 
 
-def list_invoices(path: str) -> list[SavedInvoice]:
-    with _connect(path) as connection:
+def list_invoices(path: str, method: Method) -> list[SavedInvoice]:
+    table = TABLES[method]
+    with _connect(path, table) as connection:
         rows = connection.execute(
-            "SELECT * FROM invoices ORDER BY id DESC LIMIT ?", (MAX_LISTED,)
+            f"SELECT * FROM {table} ORDER BY id DESC LIMIT ?", (MAX_LISTED,)
         ).fetchall()
     return [_from_row(row) for row in rows]
 
