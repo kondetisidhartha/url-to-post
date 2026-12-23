@@ -139,3 +139,7 @@ dialog li p { margin: 0.2rem 0 0; color: var(--muted); font-size: 0.94rem; }
 }
 .command pre { flex: 1; min-width: 0; margin: 0; overflow-x: auto; }
 code { font: 0.88rem/1.6 ui-monospace, monospace; }
+
+details { border-top: 1px solid var(--line); padding-top: 0.9rem; }
+summary { font-weight: 600; cursor: pointer; }
+details p { margin: 0.6rem 0; }

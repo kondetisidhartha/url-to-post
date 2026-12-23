@@ -80,7 +80,7 @@ async def generate_posts(
     variants: int,
     *,
     max_attempts: int,
-    temperature: float,
+    temperature: float | None,
 ) -> PostResponse:
     usage = Usage()
     accepted: list[Post] = []
@@ -136,13 +136,13 @@ async def _call_llm(
     model: str,
     messages: list[dict[str, str]],
     count: int,
-    temperature: float,
+    temperature: float | None,
 ):
     try:
         return await client.chat.completions.create(
             model=model,
             messages=messages,
-            temperature=temperature,
+            **({} if temperature is None else {"temperature": temperature}),
             response_format={
                 "type": "json_schema",
                 "json_schema": {"name": "draft", "strict": True, "schema": build_schema(count)},
@@ -155,7 +155,9 @@ async def _call_llm(
             "Cannot reach the LLM. If you use Ollama, check that it is running."
         ) from exc
     except openai.AuthenticationError as exc:
-        raise LLMUnavailableError("The LLM provider rejected the API key.") from exc
+        raise LLMUnavailableError(
+            "The LLM provider rejected the API key. Check LLM_API_KEY in the .env file."
+        ) from exc
     except openai.NotFoundError as exc:
         raise LLMUnavailableError(
             f"Model '{model}' was not found. With Ollama, run: ollama pull {model}"

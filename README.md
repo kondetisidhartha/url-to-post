@@ -1,13 +1,15 @@
 # URL to Post
 
-Paste an article URL and get posts for X (Twitter), written by an LLM running on your own computer.
-Each post is shown with the sentence from the article it is based on.
+Paste an article URL and get posts for X (Twitter), written by a free local LLM or a hosted one
+with your own API key. Each post is shown with the sentence from the article it is based on.
 
 **Built with:** Python, FastAPI, Pydantic, Ollama, Pytest
 
 ## Setup
 
-It runs on your computer. No account or API key is needed.
+The app runs on your computer. There are two ways to connect an LLM.
+
+### Option 1: Ollama (free, no account)
 
 1. Install [Ollama](https://ollama.com) and [uv](https://docs.astral.sh/uv/). On a Mac with
    Homebrew:
@@ -44,6 +46,39 @@ It runs on your computer. No account or API key is needed.
 
 After the first setup you only need steps 5 and 6, because the page has a button to start and stop
 Ollama.
+
+### Option 2: API key (paid per use, no model to download)
+
+1. Install [uv](https://docs.astral.sh/uv/), then get the code:
+
+   ```bash
+   git clone https://github.com/kondetisidhartha/url-to-post.git
+   ```
+
+2. Create your settings file:
+
+   ```bash
+   cd url-to-post && cp .env.example .env
+   ```
+
+3. Create a key at [platform.openai.com](https://platform.openai.com/api-keys), then open `.env`
+   and replace `your-key-here`:
+
+   ```
+   LLM_API_KEY=your-key-here
+   LLM_BASE_URL=https://api.openai.com/v1
+   LLM_MODEL=gpt-6-luna
+   ```
+
+4. Start the app and open <http://localhost:8000>:
+
+   ```bash
+   uv run uvicorn url_to_post.main:app
+   ```
+
+The key is billed to you, and article text is sent to the provider. Git ignores `.env`, so never
+share or commit it. Delete `.env` to go back to Ollama. Other providers with an OpenAI-compatible
+API work too: change the address and model.
 
 ## How it works
 
