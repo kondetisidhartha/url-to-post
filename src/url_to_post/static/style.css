@@ -22,7 +22,20 @@ body {
   font: 16px/1.55 system-ui, sans-serif;
 }
 
-main { max-width: 42rem; margin: 0 auto; padding: 3rem 1.25rem 4rem; }
+a { color: var(--accent); }
+
+nav {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  max-width: 42rem;
+  margin: 0 auto;
+  padding: 1rem 1.25rem;
+}
+nav a { font-weight: 600; font-size: 0.94rem; text-decoration: none; white-space: nowrap; }
+nav .brand { display: flex; align-items: center; gap: 0.55rem; margin-right: auto; color: var(--text); }
+
+main { max-width: 42rem; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
 h1 { margin: 0; font-size: 1.9rem; line-height: 1.2; letter-spacing: -0.02em; }
 h2 { margin: 0 0 1rem; font-size: 1.15rem; line-height: 1.35; overflow-wrap: anywhere; }
 header p { margin: 0.4rem 0 0; color: var(--muted); }
@@ -81,3 +94,48 @@ blockquote { margin: 1rem 0; color: var(--muted); font-size: 0.92rem; overflow-w
 blockquote::before { content: "From the article: "; font-weight: 600; }
 article footer { display: flex; align-items: center; justify-content: space-between; }
 .count, #details { color: var(--muted); font-size: 0.87rem; font-variant-numeric: tabular-nums; }
+
+#public { margin-top: 1.5rem; }
+#public p { margin: 0 0 1rem; }
+#example-label { margin: 0; color: var(--muted); font-size: 0.9rem; }
+
+dialog {
+  width: min(40rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background: var(--surface);
+  color: var(--text);
+}
+dialog::backdrop { background: rgb(0 0 0 / 0.55); }
+dialog > * { margin: 0 1.4rem 1.2rem; }
+.guide-head {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 0 0.6rem;
+  padding: 1rem 1.4rem;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+.guide-head h2 { margin: 0; }
+dialog ol { padding-left: 1.2rem; }
+dialog li { margin-bottom: 1.2rem; padding-left: 0.3rem; }
+dialog li::marker { font-weight: 600; }
+dialog h3 { margin: 0; font-size: 1rem; }
+dialog li p { margin: 0.2rem 0 0; color: var(--muted); font-size: 0.94rem; }
+.command {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 0.5rem;
+  padding: 0.4rem 0.4rem 0.4rem 0.8rem;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+}
+.command pre { flex: 1; min-width: 0; margin: 0; overflow-x: auto; }
+code { font: 0.88rem/1.6 ui-monospace, monospace; }
