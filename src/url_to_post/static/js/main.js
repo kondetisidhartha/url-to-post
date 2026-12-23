@@ -1,12 +1,13 @@
 // Starts the page and switches between tabs. Each tab has its own file.
 
 import { $ } from "./dom.js";
-import { EXAMPLE_DESCRIPTION, EXAMPLE_INVOICE, EXAMPLE_POSTS } from "./examples.js";
+import { EXAMPLE_DESCRIPTION, EXAMPLE_INVOICE, EXAMPLE_POSTS, EXAMPLE_WORKFLOW } from "./examples.js";
 import { openGuide } from "./guide.js";
 import { loadImageStatus, showPublicImages } from "./images.js";
 import { selectMethod, showInvoices } from "./invoices.js";
 import { showResults } from "./posts.js";
 import { checkStatus, state, togglePower, whenPublic } from "./status.js";
+import { showPublicWorkflow } from "./workflow.js";
 
 const TABS = {
   "#posts": {
@@ -27,6 +28,10 @@ const TABS = {
     title: "Turn an article into an image",
     subtitle: "One model describes the picture, you approve it, and another model draws it.",
   },
+  "#control-flow": {
+    title: "Turn an outline into an article and more",
+    subtitle: "One workflow with sequential, repeated, conditional and parallel steps.",
+  },
 };
 
 function showTab() {
@@ -37,6 +42,7 @@ function showTab() {
   $("posts-panel").hidden = hash !== "#posts";
   $("invoices-panel").hidden = !tab.method;
   $("images-panel").hidden = hash !== "#images";
+  $("workflow-panel").hidden = hash !== "#control-flow";
   for (const notes of document.querySelectorAll(".notes")) notes.hidden = notes.dataset.tab !== hash;
   for (const link of document.querySelectorAll(".tabs a")) {
     if (link.hash === hash) {
@@ -62,6 +68,7 @@ function showPublicPage() {
   $("invoices-heading").textContent = "Example result";
   showInvoices([EXAMPLE_INVOICE]);
   showPublicImages(EXAMPLE_DESCRIPTION);
+  showPublicWorkflow(EXAMPLE_WORKFLOW);
 }
 
 whenPublic(showPublicPage);

@@ -89,3 +89,16 @@ async def ask_for_json(
                 "json_schema": {"name": name, "strict": True, "schema": schema},
             },
         )
+
+
+async def ask_for_text(
+    client: AsyncOpenAI, model: str, messages: list[dict[str, str]], temperature: float | None
+) -> str:
+    """Ask for ordinary text, for example a blog post."""
+    with explain_llm_errors(model):
+        completion = await client.chat.completions.create(
+            model=model,
+            messages=messages,
+            **({} if temperature is None else {"temperature": temperature}),
+        )
+    return (completion.choices[0].message.content or "") if completion.choices else ""

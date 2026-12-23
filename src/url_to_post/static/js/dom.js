@@ -18,12 +18,13 @@ export async function copy(button, text) {
   setTimeout(() => (button.textContent = "Copy"), 1500);
 }
 
-export const postJson = (path, body) =>
-  request(path, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
+const jsonOptions = (body) => ({
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify(body),
+});
+
+export const postJson = (path, body) => request(path, jsonOptions(body));
 
 // People often leave out https://, so add it.
 export function readUrl(input) {
@@ -45,18 +46,16 @@ export function startTimer(element, text) {
   };
 }
 
-export async function request(path, options) {
+// Returns the response, or throws an error with a message for the user.
+async function send(path, options) {
   let response;
   try {
     response = await fetch(path, options);
   } catch {
     throw new Error("Cannot reach the app. Check that it is still running.");
   }
-  if (response.ok && response.headers.get("content-type")?.startsWith("image/")) {
-    return response.blob();
-  }
+  if (response.ok) return response;
   const data = await response.json().catch(() => ({}));
-  if (response.ok) return data;
   // FastAPI returns a list for invalid input, and our own errors return a sentence.
   const detail = typeof data.detail === "string" ? data.detail : "That is not a valid URL.";
   const error = new Error(
@@ -64,4 +63,29 @@ export async function request(path, options) {
   );
   error.status = response.status;
   throw error;
+}
+
+export async function request(path, options) {
+  const response = await send(path, options);
+  const isImage = response.headers.get("content-type")?.startsWith("image/");
+  return isImage ? response.blob() : response.json().catch(() => ({}));
+}
+
+// Reads one JSON object per line, and passes each one on as soon as it arrives.
+export async function streamJson(path, body, onEvent) {
+  const response = await send(path, jsonOptions(body));
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = "";
+  for (;;) {
+    let chunk;
+    try {
+      chunk = await reader.read();
+    } catch {
+      throw new Error("The connection to the app was lost.");
+    }
+    if (chunk.done) return;
+    const lines = (buffer + chunk.value).split("\n");
+    buffer = lines.pop(); // The last line may not be complete yet.
+    for (const line of lines) onEvent(JSON.parse(line));
+  }
 }

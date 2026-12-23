@@ -22,6 +22,7 @@
         <a href="#invoices-json">Invoices: JSON Schema</a>
         <a href="#invoices-pydantic">Invoices: Pydantic</a>
         <a href="#images">Images</a>
+        <a href="#control-flow">Control flow</a>
       </div>
 
       <header>
@@ -117,6 +118,26 @@
             <img id="image" alt="" />
             <figcaption><a id="download-image">Download image</a></figcaption>
           </figure>
+        </section>
+      </div>
+
+      <div id="workflow-panel" hidden>
+        <form id="workflow-form" novalidate>
+          <label for="outline">Outline, with one point per line</label>
+          <textarea id="outline" rows="6" maxlength="2000">- AI workflows and AI agents are often confused
+- A workflow follows steps that are fixed in code
+- An agent chooses its own next step and which tools to use
+- Workflows are easier to test and cheaper to run
+- People should still check the result, because models make mistakes</textarea>
+          <button class="needs-llm" type="submit">Run workflow</button>
+          <p class="hint">Takes about 30 to 60 seconds with Ollama.</p>
+        </form>
+        <p id="workflow-message" class="error" role="alert" hidden></p>
+        <p id="workflow-progress" class="progress" role="status" hidden></p>
+        <section id="workflow-run" hidden>
+          <h2 id="workflow-heading">Steps</h2>
+          <ol id="timeline"></ol>
+          <div id="workflow-results"></div>
         </section>
       </div>
 
@@ -375,6 +396,76 @@ if is_copied(description, article):
           </dl>
         </details>
       </section>
+
+      <section class="notes" data-tab="#control-flow" aria-label="How this works" hidden>
+        <h2>How this works</h2>
+        <p>Shows the four ways to connect LLM steps in a workflow. The model writes and reviews, but ordinary Python decides what runs next.</p>
+        <details open>
+          <summary>The four patterns</summary>
+          <ol>
+            <li><strong>Sequential: one after another.</strong> The first draft must be finished before anything else can use it.</li>
+            <li><strong>Repeat: a loop with a limit.</strong> The draft is reviewed and rewritten, at most three drafts in total.</li>
+            <li><strong>Conditional: an if.</strong> If the review finds nothing missing, the loop ends early. Otherwise a better draft is written.</li>
+            <li><strong>Parallel: at the same time.</strong> The LinkedIn post and the picture description both need the article, but not each other. Their bars overlap in the timeline.</li>
+          </ol>
+        </details>
+        <details>
+          <summary>The key code</summary>
+          <p class="file">workflow/flow.py</p>
+          <pre data-source="workflow/flow.py"><code># CONDITIONAL: the evaluation decides whether the loop goes on.
+async with progress.step("conditional", "Is the draft good enough?") as report:
+    if not evaluation.needs_improvement:
+        report("Yes. Leave the loop.")
+        break
+    if number == MAX_DRAFTS:
+        report(f"No, but {MAX_DRAFTS} drafts is the limit. Use the last one.")
+        break
+    report("No. Write a better draft.")</code></pre>
+          <p class="file">workflow/flow.py</p>
+          <pre data-source="workflow/flow.py"><code># PARALLEL: these two only need the finished draft, not each other.
+linkedin_post, picture = await asyncio.gather(
+    optional(
+        write(progress, "parallel", "Write LinkedIn post", steps.write_linkedin_post(draft))
+    ),
+    optional(write(progress, "parallel", "Describe picture", steps.describe_picture(draft))),
+)</code></pre>
+        </details>
+        <details>
+          <summary>Why it is built this way</summary>
+          <ul>
+            <li><strong>The model answers small questions, and code decides.</strong> For each outline point, the model says yes or no: does the draft cover it? Python collects the missing points and turns them into the feedback.</li>
+            <li><strong>Cheap checks come first.</strong> The number of words is counted in Python, without asking the model.</li>
+            <li><strong>Steps and order are separate.</strong> <code>steps.py</code> holds what each step does, and <code>flow.py</code> holds the order, so the whole workflow can be read on one screen.</li>
+            <li><strong>No image is drawn.</strong> The workflow stops at a free picture description. The Images tab has the paid step.</li>
+          </ul>
+        </details>
+        <details>
+          <summary>What went wrong with a real model</summary>
+          <ul>
+            <li><strong>The review was useless at first.</strong> The model was asked for feedback and a yes or no. Its feedback was only the word needs_improvement, so the rewritten drafts hardly changed.</li>
+            <li><strong>The review contradicted itself.</strong> It wrote "Needs improvement" and then answered that no improvement was needed.</li>
+            <li><strong>Asking about all points at once was too strict.</strong> The model had to quote a sentence for every point in one answer. It often copied the outline instead of the draft, so good drafts were rejected.</li>
+            <li><strong>One question at a time worked.</strong> On four test drafts, all 18 clear answers were right. It also noticed that two drafts never said workflows are cheaper, but it later accepted a draft that only hinted at it. So the review helps, but a person should still read the result.</li>
+          </ul>
+        </details>
+        <details>
+          <summary>Questions and answers</summary>
+          <dl class="qa">
+            <dt>Is this an AI agent?</dt>
+            <dd>No, it is a workflow. Python decides the order, the limit and the condition. In an agent, the model itself chooses the next step.</dd>
+            <dt>Why does the loop need a limit?</dt>
+            <dd>The review might never be satisfied. Without a limit, the workflow could run forever and cost money each time. After three drafts it uses the last one and says so.</dd>
+            <dt>Does running steps in parallel make it faster?</dt>
+            <dd>With a hosted API it should, because the requests run on different machines. With Ollama on this 8 GB Mac it did not: two requests took 9.0 seconds together and 8.3 seconds one after the other, because they share one graphics chip.</dd>
+            <dt>Why <code>asyncio</code> and not threads?</dt>
+            <dd>Both work, because the program mostly waits for answers. FastAPI already uses <code>asyncio</code>, so <code>asyncio.gather</code> needs no extra threads.</dd>
+            <dt>What happens when a parallel step fails?</dt>
+            <dd>The article and the other result are kept, and the failed step is marked. If an earlier step fails, the workflow stops, because everything after it needs that result.</dd>
+            <dt>How does the page show progress while it runs?</dt>
+            <dd>The server sends one line of JSON for each event and keeps the response open. If the page is closed, the workflow is cancelled.</dd>
+          </dl>
+        </details>
+      </section>
     </main>
 
     <dialog id="upload" aria-labelledby="upload-title">
@@ -471,6 +562,31 @@ if is_copied(description, article):
         <h3></h3>
         <p class="file"></p>
         <dl></dl>
+      </article>
+    </template>
+
+    <template id="step-template">
+      <li>
+        <details>
+          <summary>
+            <span class="pattern"></span>
+            <span class="step-title"></span>
+            <span class="step-time"></span>
+            <span class="track"><span class="bar"></span></span>
+          </summary>
+          <p class="step-text"></p>
+        </details>
+      </li>
+    </template>
+
+    <template id="result-template">
+      <article>
+        <h3></h3>
+        <p class="text"></p>
+        <footer>
+          <span class="count"></span>
+          <button type="button" class="secondary">Copy</button>
+        </footer>
       </article>
     </template>
 

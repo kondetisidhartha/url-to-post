@@ -15,6 +15,7 @@ from .invoices.router import router as invoices_router
 from .ollama_server.router import ollama
 from .ollama_server.router import router as ollama_router
 from .posts.router import router as posts_router
+from .workflow.router import router as workflow_router
 
 STATIC_DIR = Path(__file__).parent / "static"
 PAGE_HEADERS = {
@@ -42,6 +43,7 @@ app.include_router(ollama_router)
 app.include_router(posts_router)
 app.include_router(invoices_router)
 app.include_router(images_router)
+app.include_router(workflow_router)
 
 
 @app.exception_handler(AppError)
